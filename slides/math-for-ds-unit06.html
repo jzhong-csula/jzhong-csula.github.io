@@ -464,6 +464,442 @@ the sum over all values \(r\) of \(R\). With \(g(r)=r\) it is the <strong>mean</
 <div class="key-question fragment">Today each student had probability \(\tfrac13\), fixed. Suppose we <strong>learn something</strong>: the chosen student studied at least \(1\) hour. Is \(\mathbb P(R=1)\) still \(\tfrac13\)? <strong>How should probabilities change when we learn something? L22: conditional probability and Bayes&rsquo; theorem.</strong></div>
 </section>
 
+<!-- ════════════════ L22 ════════════════ -->
+<!-- ═══════════════════════════════════════════════════════════════
+     L22 — Conditional Probability and Bayes' Theorem (Tue Dec 1)
+     Story: new information changes which outcomes are still possible -> conditional probability ->
+       sometimes we know the effect and want the cause -> Bayes reverses the conditioning -> the prior matters.
+       Product rule, joint table, sum rule, independence are tools serving this story.
+     Revised 2026-11-12 after the ChatGPT review (docs/records/cross_checks/2026-11-12-unit6-deck_*.md):
+       24 -> 22 slides; independence compressed to two slides; MAP/ridge slide cut to one sentence; cut content in notes.
+     Course data: t = (0,1,2)^T h, y = (1,3,2)^T, best line y_hat = 1.5 + 0.5 t, residuals r = (-0.5, 1, -0.5)^T.
+     L21: pick one student at random (each 1/3); R = its residual, P(R=-0.5) = 2/3, P(R=1) = 1/3, E[R] = 0.
+     New here: T = the hours of the same chosen student. P(T>=1) = 2/3, P(R=1 | T>=1) = 1/2.
+     Independence: two draws R1, R2, with / without putting the student back.
+     Separate example (labelled): a medical test, prevalence 1%, P(+|sick) = 0.99, P(+|healthy) = 0.05,
+       P(sick|+) = 99/594 = 1/6. Your turn: prevalence 10% -> 11/16.
+     Defines: conditional probability (MML (6.13) p.180), product rule ((6.22) p.184), sum rule ((6.20) p.184),
+       independence (Def. 6.10 p.194), Bayes' theorem ((6.23) p.185, evidence (6.27) p.186).
+     Numbers: runs_local/unit06/verify_L22.py (fractions); figures: slides/figures/gen_u6_L22.py.
+     ═══════════════════════════════════════════════════════════════ -->
+
+<!-- L22-00: title -->
+<section>
+<h2 style="font-size:1.3em;">L22 — Conditional Probability and Bayes&rsquo; Theorem</h2>
+<p><strong>Reading:</strong></p>
+<ul>
+<li>MML &sect;6.2.1, pp.178&ndash;180: joint probability (6.9), marginal probability (6.10), conditional probability (6.13)&ndash;(6.14); Example 6.2, Figure 6.2</li>
+<li>MML &sect;6.3, pp.183&ndash;186: sum rule (6.20), product rule (6.22), Bayes&rsquo; theorem (6.23)&ndash;(6.27)</li>
+<li>MML &sect;6.4.5, p.194: Definition 6.10, independence</li>
+</ul>
+<p class="fragment"><strong>The plan:</strong></p>
+<ol>
+<li class="fragment">New information changes which outcomes are <strong>still possible</strong>: <span style="color:rgb(30,90,160)"><strong>conditional probability</strong></span>.</li>
+<li class="fragment">Tools for computing with it: the <span style="color:rgb(30,90,160)"><strong>product rule</strong></span>, the joint table and the <span style="color:rgb(30,90,160)"><strong>sum rule</strong></span>; <span style="color:rgb(30,90,160)"><strong>independence</strong></span>, when information changes nothing.</li>
+<li class="fragment">We see the effect (a test result) and want the hidden cause (a disease): <span style="color:rgb(30,90,160)"><strong>Bayes&rsquo; theorem</strong></span> reverses the condition, \(\mathbb P(B\mid A)\to \mathbb P(A\mid B)\).</li>
+<li class="fragment">The <strong>prior</strong> matters: a test is positive for 99% of sick people, yet when 1% of people are sick, a positive result means sick only 1 time in 6.</li>
+</ol>
+</section>
+
+<!-- ─────────────── Part 1: conditional probability ─────────────── -->
+
+<!-- L22-01: where L21 left us -->
+<section>
+<h4>Where L21 left us: the residual of a randomly chosen student</h4>
+<p>Our three students, best line \(\hat y=1.5+0.5\,t\) (L10), residual \(r_i=y_i-\hat y_i\):</p>
+<table style="width:auto; margin:0.3em auto; font-size:0.95em;">
+<tr><th>student</th><th>hours \(t_i\)</th><th>points \(y_i\)</th><th>\(\hat y_i\)</th><th>residual \(r_i\)</th><th>chance of being chosen</th></tr>
+<tr><td>1</td><td>\(0\)</td><td>\(1\)</td><td>\(1.5\)</td><td>\(-0.5\)</td><td>\(\tfrac13\)</td></tr>
+<tr><td>2</td><td>\(1\)</td><td>\(3\)</td><td>\(2\)</td><td>\(1\)</td><td>\(\tfrac13\)</td></tr>
+<tr><td>3</td><td>\(2\)</td><td>\(2\)</td><td>\(2.5\)</td><td>\(-0.5\)</td><td>\(\tfrac13\)</td></tr>
+</table>
+<ul>
+<li class="fragment">Pick one student at random. What is random is <strong>which student \(\omega\)</strong> we get; each student&rsquo;s hours and residual are fixed numbers.</li>
+<li class="fragment">Two random variables of that one pick: \(T\) = the chosen student&rsquo;s <strong>hours</strong>, \(R\) = the chosen student&rsquo;s <strong>residual</strong>.</li>
+<li class="fragment">L21: \(\mathbb P(R=-0.5)=\tfrac23\) (students 1, 3), &ensp;\(\mathbb P(R=1)=\tfrac13\) (student 2).</li>
+</ul>
+<div class="key-question fragment">Now we are told one fact about the chosen student: <span style="color:rgb(30,90,160);"><strong>they studied at least one hour</strong></span>, \(T\ge1\). <strong>Does the chance that \(R=1\) change?</strong></div>
+<div class="applied fragment">Many predictions in AI are probabilities <strong>given information</strong>: a spam filter gives the chance of spam given the words of an email; a doctor, the chance of a disease given a test result.</div>
+<aside class="notes">"Ask the class before the next slide: still 1/3? Most will say it changes, but not by how much."</aside>
+</section>
+
+<!-- L22-02: compute it on our data -->
+<section>
+<h4>Told \(T\ge1\): keep only the students with \(T\ge1\)</h4>
+<img src="../images/unit06/u6-L22-fig01-condition.png" alt="Two copies of the three students' residual plot with the line y-hat = 1.5 + 0.5 t. Left, no information: each student has probability 1/3, and only student 2 (t = 1) has residual 1, so P(R=1) = 1/3. Right, told T at least 1: the region t at least 1 is shaded, student 1 is drawn hollow and marked out, students 2 and 3 each have probability 1/2, so P(R=1 given T at least 1) = 1/2." style="float:right; max-height:300px; max-width:54%; margin:0 0 0.5em 1em; border-radius:6px;">
+<ul>
+<li><strong>Before</strong>: each student \(\tfrac13\); only student 2 has \(R=1\): \(\mathbb P(R=1)=\tfrac13\).</li>
+<li class="fragment"><strong>Told \(T\ge1\)</strong>: student 1 (\(t=0\)) is no longer possible.</li>
+<li class="fragment">The students did not change. Only <strong>which students are still possible</strong> changed.</li>
+<li class="fragment">Students 2, 3 remain, equally likely: each \(\tfrac12\). Only student 2 has \(R=1\): the chance is now \(\tfrac12\).</li>
+<li class="fragment">The same \(\tfrac12\) from the probabilities before we were told:
+\(\;\dfrac{\mathbb P(R=1\ \text{and}\ T\ge1)}{\mathbb P(T\ge1)}=\dfrac{1/3\ \text{(student 2)}}{2/3\ \text{(students 2, 3)}}=\dfrac12 .\)</li>
+</ul>
+<div class="key-question fragment" style="clear:both;">Told \(T\ge1\), we count 2 students, not 3: our belief that \(R=1\) moves from \(\tfrac13\) to \(\tfrac12\). <strong>This division has a name.</strong></div>
+</section>
+
+<!-- L22-03: definition -->
+<section>
+<h4>Conditional probability <span class="tier-m">[MASTER]</span></h4>
+<div class="mathbox">
+<strong>Conditional probability.</strong> For events \(A\), \(B\) with \(\mathbb P(B)&gt;0\), the <strong>probability of \(A\) given \(B\)</strong> is
+\[\mathbb P(A\mid B)=\frac{\mathbb P(A\cap B)}{\mathbb P(B)},\]
+where \(A\cap B\) is the event &ldquo;\(A\) and \(B\) both happen&rdquo;.
+</div>
+<ul>
+<li class="fragment">\(B\) is the information. The outcomes are not changed; only those in \(B\) remain possible, and \(B\) becomes the new whole: \(\mathbb P(B\mid B)=1\).</li>
+<li class="fragment">Dividing by \(\mathbb P(B)\) rescales the remaining outcomes so that they add up to \(1\) again (our data, told \(T\ge1\): each remaining student goes from \(\tfrac13\) to \(\tfrac12\)).</li>
+<li class="fragment">MML &sect;6.2.1, (6.13), p.180 writes it with counts: (number of cases in both) / (number of cases in \(B\)). Divide top and bottom by the total number of cases: \(\mathbb P(A\cap B)/\mathbb P(B)\).</li>
+<li class="fragment">Our data: \(\;\mathbb P(R=1\mid T\ge1)=\dfrac{\mathbb P(\{R=1\}\cap\{T\ge1\})}{\mathbb P(T\ge1)}=\dfrac{1/3}{2/3}=\dfrac12\).</li>
+</ul>
+</section>
+
+<!-- L22-04: worked example -->
+<section>
+<h4>Worked example: conditional probabilities of our three students</h4>
+<p>\(\mathbb P(A\mid B)=\dfrac{\mathbb P(A\cap B)}{\mathbb P(B)}\); &ensp;each student has probability \(\tfrac13\); &ensp;residuals \((-0.5,\,1,\,-0.5)^\top\) at hours \((0,1,2)^\top\).</p>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.95em;">
+<tr><th>event \(A\)</th><th>given \(B\)</th><th>students in \(A\cap B\)</th><th>\(\mathbb P(A\cap B)\)</th><th>\(\mathbb P(B)\)</th><th>\(\mathbb P(A\mid B)\)</th></tr>
+<tr><td>\(R=-0.5\)</td><td>\(T\ge1\)</td><td>student 3</td><td>\(\tfrac13\)</td><td>\(\tfrac23\)</td><td>\(\tfrac12\)</td></tr>
+<tr><td>\(R=1\)</td><td>\(T=1\)</td><td>student 2</td><td>\(\tfrac13\)</td><td>\(\tfrac13\)</td><td>\(1\)</td></tr>
+<tr><td>\(R=1\)</td><td>\(T=0\)</td><td>none</td><td>\(0\)</td><td>\(\tfrac13\)</td><td>\(0\)</td></tr>
+<tr><td>\(T\ge1\)</td><td>\(R=-0.5\)</td><td>student 3</td><td>\(\tfrac13\)</td><td>\(\tfrac23\)</td><td>\(\tfrac12\)</td></tr>
+</table>
+<ul>
+<li class="fragment">Given \(T\ge1\): \(\;\mathbb P(R=-0.5\mid T\ge1)+\mathbb P(R=1\mid T\ge1)=\tfrac12+\tfrac12=1\). Given \(B\), the values of \(R\) get a <strong>new distribution table</strong>.</li>
+<li class="fragment">\(\mathbb P(R=1\mid T=1)=1\): knowing the hours here pins down the residual exactly.</li>
+<li class="fragment">\(\mathbb P(R=1\mid T=0)=0\): information can also rule a value out.</li>
+</ul>
+</section>
+
+<!-- L22-05: the question students ask -->
+<section>
+<h4>Is \(\mathbb P(R=1\mid T\ge1)\) the same as \(\mathbb P(T\ge1\mid R=1)\)?</h4>
+<p>\(\mathbb P(A\mid B)=\dfrac{\mathbb P(A\cap B)}{\mathbb P(B)}\); &ensp;\(\mathbb P(\{R=1\}\cap\{T\ge1\})=\tfrac13\) (student 2 only).</p>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.95em;">
+<tr><th></th><th>in words</th><th>compute</th><th>value</th></tr>
+<tr><td>\(\mathbb P(R=1\mid T\ge1)\)</td><td>among students with \(T\ge1\), the fraction with \(R=1\)</td><td>\(\dfrac{1/3}{\mathbb P(T\ge1)}=\dfrac{1/3}{2/3}\)</td><td>\(\tfrac12\)</td></tr>
+<tr><td>\(\mathbb P(T\ge1\mid R=1)\)</td><td>among students with \(R=1\), the fraction with \(T\ge1\)</td><td>\(\dfrac{1/3}{\mathbb P(R=1)}=\dfrac{1/3}{1/3}\)</td><td>\(1\)</td></tr>
+</table>
+<ul>
+<li class="fragment"><strong>No.</strong> Same top \(\mathbb P(A\cap B)\), different bottom: the condition decides which group we divide by.</li>
+<li class="fragment">In general \(\mathbb P(A\mid B)\neq \mathbb P(B\mid A)\).</li>
+</ul>
+<div class="key-question fragment">A test is positive for 99% of sick people: \(\mathbb P(\text{positive}\mid\text{sick})=0.99\). You test positive. <strong>Is \(\mathbb P(\text{sick}\mid\text{positive})\) also \(0.99\)?</strong> Answered later today by Bayes&rsquo; theorem.</div>
+</section>
+
+<!-- ─────────────── Part 2: product rule and sum rule ─────────────── -->
+
+<!-- L22-06: product rule -->
+<section>
+<h4>The probability of both: the product rule <span class="tier-m">[MASTER]</span></h4>
+<div class="key-question">We know \(\mathbb P(T\ge1)=\tfrac23\), and among those students \(\mathbb P(R=1\mid T\ge1)=\tfrac12\). <strong>What is the chance that the chosen student has <span style="color:rgb(30,90,160)">both</span> \(T\ge1\) and \(R=1\)?</strong></div>
+<ul>
+<li class="fragment">Why ask: often the conditional probability is what we know (a test is &ldquo;positive for 99% of sick people&rdquo;). Bayes&rsquo; theorem (later today) needs the chance of both.</li>
+<li class="fragment">Our data: \(R=1\) for half of the \(\tfrac23\) with \(T\ge1\): \(\;\tfrac12\cdot\tfrac23=\tfrac13\) (student 2 &#10003;).</li>
+<li class="fragment">In general: multiply \(\mathbb P(A\mid B)=\dfrac{\mathbb P(A\cap B)}{\mathbb P(B)}\) by \(\mathbb P(B)\). Swap \(A\), \(B\) (\(B\cap A=A\cap B\)) for the second form.</li>
+</ul>
+<div class="mathbox fragment">
+<strong>Product rule</strong> (MML (6.22), p.184). For events \(A\), \(B\) with \(\mathbb P(A)&gt;0\), \(\mathbb P(B)&gt;0\):
+\[\mathbb P(A\cap B)=\mathbb P(A\mid B)\,\mathbb P(B)=\mathbb P(B\mid A)\,\mathbb P(A).\]
+</div>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.95em;">
+<tr><th>our data, \(A=\{R=1\}\), \(B=\{T\ge1\}\)</th><th>compute</th><th>\(\mathbb P(A\cap B)\)</th></tr>
+<tr><td>\(\mathbb P(R=1\mid T\ge1)\,\mathbb P(T\ge1)\)</td><td>\(\tfrac12\cdot\tfrac23\)</td><td>\(\tfrac13\)</td></tr>
+<tr><td>\(\mathbb P(T\ge1\mid R=1)\,\mathbb P(R=1)\)</td><td>\(1\cdot\tfrac13\)</td><td>\(\tfrac13\)</td></tr>
+</table>
+<aside class="notes">"The second form: the order of the two events does not matter, P(A and B) = P(B and A). MML p.185 says the same for p(x,y)."</aside>
+</section>
+
+<!-- L22-07: the joint table -->
+<section>
+<h4>Both random variables at once: the joint table of \(T\) and \(R\)</h4>
+<div class="key-question">L21 gave a table for \(R\) alone. One random pick gives <strong>both</strong> \(T\) and \(R\). <strong>Can we describe hours and residual <span style="color:rgb(30,90,160)">together</span>, in one table?</strong></div>
+<p class="fragment">Yes: the <strong>joint probability</strong> \(\mathbb P(T=t,\,R=r)=\mathbb P(\{T=t\}\cap\{R=r\})\) (MML (6.9), p.178), one cell per pair of values:</p>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.95em;">
+<tr><th></th><th>\(R=-0.5\)</th><th>\(R=1\)</th><th>row sum</th></tr>
+<tr><td>\(T=0\) (student 1)</td><td>\(\tfrac13\)</td><td>\(0\)</td><td>\(\tfrac13\)</td></tr>
+<tr><td>\(T=1\) (student 2)</td><td>\(0\)</td><td>\(\tfrac13\)</td><td>\(\tfrac13\)</td></tr>
+<tr><td>\(T=2\) (student 3)</td><td>\(\tfrac13\)</td><td>\(0\)</td><td>\(\tfrac13\)</td></tr>
+<tr class="fragment"><td><strong>column sum</strong></td><td>\(\mathbf{\tfrac23}\)</td><td>\(\mathbf{\tfrac13}\)</td><td>\(1\)</td></tr>
+</table>
+<ul>
+<li class="fragment">The column sums are <strong>L21&rsquo;s table for \(R\)</strong>: \(\mathbb P(R=-0.5)=\tfrac23\), \(\mathbb P(R=1)=\tfrac13\).</li>
+<li class="fragment">Adding down a column removes \(T\): \(\;\mathbb P(R=-0.5)=\tfrac13+0+\tfrac13=\tfrac23\).</li>
+<li class="fragment">The row sums are the table for \(T\): each hour value has chance \(\tfrac13\).</li>
+</ul>
+</section>
+
+<!-- L22-08: sum rule -->
+<section>
+<h4>The sum rule (marginalization) <span class="tier-m">[MASTER]</span></h4>
+<div class="key-question">A column of the joint table of \(T\), \(R\), added: \(\mathbb P(R=-0.5)=\tfrac13+0+\tfrac13=\tfrac23\), the probability of \(R\) <span style="color:rgb(30,90,160)"><strong>alone</strong></span>. <strong>This step has a name.</strong></div>
+<div class="mathbox fragment">
+<strong>Sum rule</strong> (MML (6.20), p.184). For random variables \(T\), \(R\) and each value \(r\) of \(R\):
+\[\mathbb P(R=r)=\sum_{t}\mathbb P(T=t,\,R=r),\]
+the sum over all values \(t\) of \(T\). \(\mathbb P(R=r)\) is then called a <strong>marginal probability</strong> (MML (6.10), p.179).
+</div>
+<ul>
+<li class="fragment">Use the product rule inside each term: \(\;\mathbb P(R=r)=\sum_t \mathbb P(R=r\mid T=t)\,\mathbb P(T=t)\).</li>
+<li class="fragment">Two events (Bayes&rsquo; theorem needs this), \(A^c\) = &ldquo;\(A\) does not happen&rdquo;: \(B\) splits into \(B\cap A\) and \(B\cap A^c\), so
+\[\mathbb P(B)=\mathbb P(B\cap A)+\mathbb P(B\cap A^c)=\mathbb P(B\mid A)\,\mathbb P(A)+\mathbb P(B\mid A^c)\,\mathbb P(A^c).\]</li>
+<li class="fragment">Our data: \(A=\{R=1\}\), \(A^c=\{R=-0.5\}\), \(B=\{T\ge1\}\).<br>
+\(\mathbb P(T\ge1)=\mathbb P(T\ge1\mid R=1)\cdot\tfrac13+\mathbb P(T\ge1\mid R=-0.5)\cdot\tfrac23=1\cdot\tfrac13+\tfrac12\cdot\tfrac23=\tfrac23\) (students 2, 3).</li>
+</ul>
+<aside class="notes">"MML (6.27), p.186 writes the two-event form for densities, with an integral over x in place of the sum over A, A^c; it calls P(B) the evidence (Bayes, later today)." "P(B and A) + P(B and A^c) = P(B) is rule 3 of L21: the two parts share no outcome and together make B."</aside>
+</section>
+
+<!-- ─────────────── Part 3: independence ─────────────── -->
+
+<!-- L22-09: two draws -->
+<section>
+<h4>When does information change nothing? Pick twice</h4>
+<ul>
+<li>Pick a student, note the residual \(R_1\); pick again, note \(R_2\). <strong>Put the first student back</strong>, or not.</li>
+<li>Students 1, 3 have \(r=-0.5\); student 2 has \(r=1\).</li>
+<li>Conditional probability: \(\mathbb P(R_2=1\mid R_1=1)=\mathbb P(R_1=1,\,R_2=1)\,/\,\mathbb P(R_1=1)\).</li>
+</ul>
+<div class="key-question">We are told \(R_1=1\). <strong>Is the chance that \(R_2=1\) still \(\tfrac13\)?</strong></div>
+<img src="../images/unit06/u6-L22-fig02-two-draws.png" alt="Two 3-by-3 grids, row = first student drawn, column = second student drawn; students 1 and 3 have residual -0.5, student 2 has residual 1. Left, the student is put back: all 9 cells possible, each 1/9; in the row R1 = 1 (student 2), one of its 3 cells has R2 = 1. Right, not put back: the diagonal is crossed out, 6 cells each 1/6; in the row R1 = 1, none of its 2 cells has R2 = 1." class="fragment" style="display:block; margin:0.2em auto 0 auto; max-height:390px; max-width:100%; border-radius:6px;">
+<aside class="notes">"Left grid: put back, 9 pairs. Right grid: not put back, the diagonal is gone, 6 pairs. Look at the row where the first student is student 2."</aside>
+</section>
+
+<!-- L22-09b: two draws, the computation -->
+<section>
+<h4>Pick twice: does \(R_1=1\) change the chance that \(R_2=1\)?</h4>
+<ul>
+<li>Three students: students 1, 3 have \(r=-0.5\); student 2 has \(r=1\). Pick one (\(R_1\)), then pick again (\(R_2\)).</li>
+<li>Conditional probability: \(\mathbb P(R_2=1\mid R_1=1)=\mathbb P(R_1=1,\,R_2=1)\,/\,\mathbb P(R_1=1)\).</li>
+<li>Count equally likely pairs (first student, second student): \(3\times3=9\) if put back; \(3\times2=6\) if not (the same student cannot come twice).</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.6em auto; font-size:1em;">
+<tr><th></th><th>equally likely pairs</th><th>\(\mathbb P(R_2=1\mid R_1=1)\)</th><th>\(\mathbb P(R_2=1)\)</th><th>\(R_1=1\) tells us about \(R_2\)</th></tr>
+<tr><td><strong>put back</strong></td><td>\(9\)</td><td>\(\dfrac{1/9}{3/9}=\tfrac13\)</td><td>\(\tfrac39=\tfrac13\)</td><td><strong>nothing</strong></td></tr>
+<tr><td><strong>not put back</strong></td><td>\(6\)</td><td>\(\dfrac{0}{2/6}=0\)</td><td>\(\tfrac26=\tfrac13\)</td><td>\(R_2=1\) impossible</td></tr>
+</table>
+<aside class="notes">"P(R2 = 1) without putting back: the pairs with student 2 second are (1,2) and (3,2), 2 of 6."</aside>
+</section>
+
+<!-- L22-10: definition of independence -->
+<section>
+<h4>Independence <span class="tier-m">[MASTER]</span></h4>
+<div class="mathbox">
+<strong>Independence.</strong> Events \(A\), \(B\) are <strong>independent</strong> if \(\;\mathbb P(A\cap B)=\mathbb P(A)\,\mathbb P(B)\).<br>
+Random variables \(R_1\), \(R_2\) are independent if \(\;\mathbb P(R_1=r,\,R_2=s)=\mathbb P(R_1=r)\,\mathbb P(R_2=s)\;\) for all values \(r\), \(s\) (MML Definition 6.10, p.194).
+</div>
+<ul>
+<li class="fragment">If \(\mathbb P(B)&gt;0\), divide by \(\mathbb P(B)\): independent \(\iff \mathbb P(A\mid B)=\mathbb P(A)\). The information \(B\) changes nothing about \(A\).</li>
+<li class="fragment">Two picks, \(r=s=1\): &ensp;\(\mathbb P(R_1=1)\,\mathbb P(R_2=1)=\tfrac13\cdot\tfrac13=\tfrac19\) (L21&rsquo;s table).</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.95em;">
+<tr><th></th><th>\(\mathbb P(R_1=1,\,R_2=1)\) in the grid</th><th>\(=\mathbb P(R_1=1)\,\mathbb P(R_2=1)=\tfrac19\)?</th><th>so \(R_1\), \(R_2\) are</th></tr>
+<tr><td><strong>put back</strong></td><td>\(\tfrac19\): student 2 twice</td><td>yes, and the other 3 pairs \((r,s)\) too (below)</td><td><strong>independent</strong></td></tr>
+<tr><td><strong>not put back</strong></td><td>\(0\): student 2 twice is impossible</td><td>no; one pair failing is enough</td><td><strong>not independent</strong></td></tr>
+</table>
+<p class="fragment" style="font-size:0.9em;">Put back, the other pairs, counted in the 9 cells: \(\mathbb P(-0.5,-0.5)=\tfrac49=\tfrac23\cdot\tfrac23\); &ensp;\(\mathbb P(-0.5,\,1)=\mathbb P(1,-0.5)=\tfrac29=\tfrac23\cdot\tfrac13\).</p>
+<div class="applied fragment">Why we need it: L25 assumes the noise in different students&rsquo; scores is independent, so the model for all the data is a <strong>product</strong> of one factor per student. L23 uses it for a <strong>sum</strong> of random variables.</div>
+<aside class="notes">"Cut 2026-11-12 (ChatGPT review): the put-back check for all four pairs of values (r, s) as a table, and the slide 'Is independent the same as cannot happen together?'. Use if asked. (2026-11-17 polish: the four-pair check is back as one line, because the table claimed it without showing it.)"
+"All four pairs, put back. Counted in the grid: (-0.5,-0.5) is students 1 or 3 twice, 4 cells = 4/9; (-0.5,1): (1,2),(3,2), 2/9; (1,-0.5): (2,1),(2,3), 2/9; (1,1): (2,2), 1/9. Products of L21's table (2/3 for -0.5, 1/3 for 1): 4/9, 2/9, 2/9, 1/9. Equal in every case, so independent."
+"Independent is not 'cannot happen together'. One pick, A = {R=1}, B = {R=-0.5}: they cannot both happen, P(A and B) = 0, but P(A)P(B) = 1/3 * 2/3 = 2/9, not 0. Not independent: knowing B tells us A did not happen, P(A|B) = 0, a lot of information."
+"R and T on one pick: P(R=1 and T>=1) = 1/3, but P(R=1)P(T>=1) = 1/3 * 2/3 = 2/9: not independent; the same fact as P(R=1|T>=1) = 1/2, not 1/3 (Part 1)."</aside>
+</section>
+
+<!-- ─────────────── Part 4: Bayes' theorem ─────────────── -->
+
+<!-- L22-11: motivation, separate example -->
+<section>
+<h4>A separate example: a medical test. Is a positive result 99% sure?</h4>
+<p>A separate example, not our three students. Choose a person at random:</p>
+<ul>
+<li class="fragment">A disease: \(1\%\) of people have it: \(\;\mathbb P(\text{sick})=0.01\). Healthy = not sick.</li>
+<li class="fragment">A test for it, \(+\) = &ldquo;the test is positive&rdquo;. Positive for \(99\%\) of sick people: \(\;\mathbb P(+\mid\text{sick})=0.99\).</li>
+<li class="fragment">Also positive for \(5\%\) of healthy people (a false alarm): \(\;\mathbb P(+\mid\text{healthy})=0.05\).</li>
+</ul>
+<div class="key-question fragment">You test positive. <strong>What is \(\mathbb P(\text{sick}\mid +)\)?</strong> Guess first: about \(99\%\)? \(95\%\)? \(50\%\)? Less?</div>
+<ul>
+<li class="fragment">We see the effect (\(+\)) and want the hidden cause (sick): we know \(\mathbb P(+\mid\text{sick})\), we want \(\mathbb P(\text{sick}\mid +)\), the condition <span style="color:rgb(30,90,160)"><strong>reversed</strong></span>.</li>
+<li class="fragment">They can differ a lot: our students had \(\mathbb P(R=1\mid T\ge1)=\tfrac12\) but \(\mathbb P(T\ge1\mid R=1)=1\).</li>
+</ul>
+<div class="applied fragment">Every classifier has this question: a spam filter flags an email; what is the chance it really is spam? In machine learning this chance is called the classifier&rsquo;s <strong>precision</strong>.</div>
+<aside class="notes">"Take a show of hands for the guesses. Most people (and many doctors in published surveys) say 95% or more."</aside>
+</section>
+
+<!-- L22-12: count it -->
+<section>
+<h4>Count it: 10,000 people</h4>
+<img src="../images/unit06/u6-L22-fig03-tree.png" alt="A tree. 10,000 people split into 100 sick (1%) and 9,900 healthy (99%). The 100 sick split into 99 test positive (99%) and 1 test negative (1%). The 9,900 healthy split into 495 test positive (5%) and 9,405 test negative (95%). Below: test positive, 99 + 495 = 594; sick among them, 99/594 = 1/6, about 16.7%." style="float:right; max-height:400px; max-width:55%; margin:0 0 0.5em 1em; border-radius:6px;">
+<p>Medical test (separate example): \(\mathbb P(\text{sick})=0.01\), \(\mathbb P(+\mid\text{sick})=0.99\), \(\mathbb P(+\mid\text{healthy})=0.05\).</p>
+<ul>
+<li>Imagine \(10{,}000\) people (chosen so that every count is whole).</li>
+<li class="fragment">Sick: \(1\%\) of \(10{,}000\) = \(100\).<br>Healthy: \(10{,}000-100=9{,}900\).</li>
+<li class="fragment">Sick and positive: \(99\%\) of \(100\) = \(99\).</li>
+<li class="fragment">Healthy and positive: \(5\%\) of \(9{,}900\) = \(495\).</li>
+<li class="fragment">All positives: \(99+495=594\).</li>
+<li class="fragment">Among them, sick: \(\;\mathbb P(\text{sick}\mid +)=\dfrac{99}{594}=\dfrac16\approx16.7\%\).</li>
+</ul>
+<div class="key-question fragment" style="clear:both;">Not \(99\%\): <strong>about 1 in 6</strong>. Can we get \(\tfrac16\) from the three probabilities directly, without imagining \(10{,}000\) people?</div>
+<aside class="notes">"MML (6.13), p.180: a conditional probability is a count over a total, here the count in the cell (sick, +) over the number of positives."</aside>
+</section>
+
+<!-- L22-13: from counts to probabilities -->
+<section>
+<h4>The count, written with probabilities</h4>
+<p>Medical test (separate example): \(\mathbb P(\text{sick})=0.01\), \(\mathbb P(+\mid\text{sick})=0.99\), \(\mathbb P(+\mid\text{healthy})=0.05\). Divide each count by \(10{,}000\):</p>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.95em;">
+<tr><th>count</th><th>as a probability</th><th>which rule</th><th>value</th></tr>
+<tr><td>\(99\) sick and \(+\)</td><td>\(\mathbb P(+\mid\text{sick})\,\mathbb P(\text{sick})\)</td><td>product rule</td><td>\(0.99\cdot0.01=0.0099\)</td></tr>
+<tr><td>\(495\) healthy and \(+\)</td><td>\(\mathbb P(+\mid\text{healthy})\,\mathbb P(\text{healthy})\)</td><td>product rule</td><td>\(0.05\cdot0.99=0.0495\)</td></tr>
+<tr><td>\(594\) positives</td><td>\(\mathbb P(+)\): the two added</td><td>sum rule (healthy = sick\(^c\))</td><td>\(0.0099+0.0495=0.0594\)</td></tr>
+</table>
+<p class="fragment">So the fraction of positives who are sick, \(\dfrac{99}{594}\), is
+\[\mathbb P(\text{sick}\mid +)=\frac{\mathbb P(+\mid\text{sick})\,\mathbb P(\text{sick})}{\mathbb P(+\mid\text{sick})\,\mathbb P(\text{sick})+\mathbb P(+\mid\text{healthy})\,\mathbb P(\text{healthy})}=\frac{0.0099}{0.0594}=\frac16 .\]</p>
+<ul>
+<li class="fragment">On the left: sick <strong>given</strong> \(+\). On the right: \(+\) <strong>given</strong> sick. The formula <strong>flips the condition</strong>.</li>
+</ul>
+</section>
+
+<!-- L22-14: Bayes' theorem -->
+<section>
+<h4>Bayes&rsquo; theorem <span class="tier-m">[MASTER]</span></h4>
+<div class="mathbox">
+<strong>Bayes&rsquo; theorem</strong> (MML &sect;6.3, (6.23), p.185). For events \(A\), \(B\) with \(\mathbb P(A)&gt;0\), \(\mathbb P(B)&gt;0\), and \(A^c\) = &ldquo;\(A\) does not happen&rdquo;:
+\[\mathbb P(A\mid B)=\frac{\mathbb P(B\mid A)\,\mathbb P(A)}{\mathbb P(B)},\qquad\text{where}\quad \mathbb P(B)=\mathbb P(B\mid A)\,\mathbb P(A)+\mathbb P(B\mid A^c)\,\mathbb P(A^c)\ \text{(sum rule)}.\]
+</div>
+<p class="fragment">The four pieces have names (MML pp.185&ndash;186):</p>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.95em;">
+<tr><th>piece</th><th>name</th><th>meaning</th><th>medical test</th></tr>
+<tr><td>\(\mathbb P(A)\)</td><td><strong>prior</strong></td><td>belief in \(A\) <strong>before</strong> the information \(B\)</td><td>\(\mathbb P(\text{sick})=0.01\)</td></tr>
+<tr><td>\(\mathbb P(B\mid A)\)</td><td><strong>likelihood</strong></td><td>how probable the information is if \(A\) is true</td><td>\(\mathbb P(+\mid\text{sick})=0.99\)</td></tr>
+<tr><td>\(\mathbb P(B)\)</td><td><strong>evidence</strong></td><td>how probable the information is overall (sum rule)</td><td>\(\mathbb P(+)=0.0099+0.0495=0.0594\)</td></tr>
+<tr><td>\(\mathbb P(A\mid B)\)</td><td><strong>posterior</strong></td><td>belief in \(A\) <strong>after</strong> the information \(B\)</td><td>\(\mathbb P(\text{sick}\mid +)=\tfrac16\)</td></tr>
+</table>
+<ul>
+<li class="fragment">In words: <strong>posterior = likelihood \(\times\) prior / evidence</strong>.</li>
+<li class="fragment">The formula is <strong>the same calculation as counting 10,000 people</strong>: top \(0.0099\) = the \(99\) sick and positive, bottom \(0.0594\) = all \(594\) positives, both divided by \(10{,}000\).</li>
+</ul>
+</section>
+
+<!-- L22-15: proof -->
+<section>
+<h4>Why Bayes&rsquo; theorem holds</h4>
+<ul>
+<li><strong>Assume</strong>: \(A\), \(B\) are events with \(\mathbb P(A)&gt;0\) and \(\mathbb P(B)&gt;0\).</li>
+<li><strong>To prove</strong>: \(\;\mathbb P(A\mid B)=\dfrac{\mathbb P(B\mid A)\,\mathbb P(A)}{\mathbb P(B)}\).</li>
+<li><strong>Method</strong>: write \(\mathbb P(A\cap B)\) in two ways with the product rule \(\mathbb P(A\cap B)=\mathbb P(A\mid B)\,\mathbb P(B)=\mathbb P(B\mid A)\,\mathbb P(A)\); then divide.</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.4em auto; font-size:0.95em;">
+<tr><th>step</th><th>statement</th><th>reason</th></tr>
+<tr><td>1</td><td>\(\mathbb P(A\cap B)=\mathbb P(A\mid B)\,\mathbb P(B)\)</td><td>product rule, given \(B\)</td></tr>
+<tr><td>2</td><td>\(\mathbb P(A\cap B)=\mathbb P(B\mid A)\,\mathbb P(A)\)</td><td>product rule, given \(A\)</td></tr>
+<tr><td>3</td><td>\(\mathbb P(A\mid B)\,\mathbb P(B)=\mathbb P(B\mid A)\,\mathbb P(A)\)</td><td>steps 1 and 2 have the same left side</td></tr>
+<tr><td>4</td><td>\(\mathbb P(A\mid B)=\dfrac{\mathbb P(B\mid A)\,\mathbb P(A)}{\mathbb P(B)}\)</td><td>divide by \(\mathbb P(B)&gt;0\)</td></tr>
+</table>
+<ul>
+<li class="fragment">The bottom, \(\mathbb P(B)=\mathbb P(B\mid A)\,\mathbb P(A)+\mathbb P(B\mid A^c)\,\mathbb P(A^c)\), is the sum rule for the two cases \(A\), \(A^c\).</li>
+<li class="fragment">MML (6.24)&ndash;(6.26), p.185 is this proof. Bayes&rsquo; theorem is not a new assumption: it follows from the definition of conditional probability.</li>
+</ul>
+</section>
+
+<!-- L22-16: Bayes on our data -->
+<section>
+<h4>Bayes&rsquo; theorem on our three students</h4>
+<p>\(\mathbb P(A\mid B)=\dfrac{\mathbb P(B\mid A)\,\mathbb P(A)}{\mathbb P(B)}\), &ensp;\(\mathbb P(B)=\mathbb P(B\mid A)\,\mathbb P(A)+\mathbb P(B\mid A^c)\,\mathbb P(A^c)\). &ensp;\(A=\{R=1\}\), \(A^c=\{R=-0.5\}\), \(B=\{T\ge1\}\).</p>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.95em;">
+<tr><th>piece</th><th>value</th><th>where it comes from</th></tr>
+<tr><td>prior \(\mathbb P(R=1)\)</td><td>\(\tfrac13\)</td><td>L21&rsquo;s table</td></tr>
+<tr><td>likelihood \(\mathbb P(T\ge1\mid R=1)\)</td><td>\(1\)</td><td>the only student with \(R=1\) studied 1 hour</td></tr>
+<tr><td>\(\mathbb P(T\ge1\mid R=-0.5)\)</td><td>\(\tfrac12\)</td><td>of students 1, 3, only student 3</td></tr>
+<tr><td>evidence \(\mathbb P(T\ge1)\)</td><td>\(1\cdot\tfrac13+\tfrac12\cdot\tfrac23=\tfrac23\)</td><td>sum rule</td></tr>
+<tr><td>posterior \(\mathbb P(R=1\mid T\ge1)\)</td><td>\(\dfrac{1\cdot\tfrac13}{\tfrac23}=\tfrac12\)</td><td>Bayes&rsquo; theorem</td></tr>
+</table>
+<ul>
+<li class="fragment">The same \(\tfrac12\) as keeping only the students with \(T\ge1\) and counting: student 2 is 1 of the 2 remaining &#10003;.</li>
+<li class="fragment">Prior \(\tfrac13\) \(\to\) posterior \(\tfrac12\): the information \(T\ge1\) raised our belief that \(R=1\).</li>
+</ul>
+</section>
+
+<!-- L22-17: why only 1/6 -->
+<section>
+<h4>Why only \(\tfrac16\)? The prior is small</h4>
+<p>Medical test (separate example): \(\;\mathbb P(\text{sick}\mid +)=\dfrac{\mathbb P(+\mid\text{sick})\,\mathbb P(\text{sick})}{\mathbb P(+\mid\text{sick})\,\mathbb P(\text{sick})+\mathbb P(+\mid\text{healthy})\,\mathbb P(\text{healthy})}=\dfrac{0.99\cdot0.01}{0.99\cdot0.01+0.05\cdot0.99}=\dfrac16\).</p>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.95em;">
+<tr><th>positives from</th><th>rate</th><th>group size (of \(10{,}000\))</th><th>count</th></tr>
+<tr><td>sick</td><td>\(99\%\) (large)</td><td>\(100\) (small)</td><td>\(99\)</td></tr>
+<tr><td>healthy</td><td>\(5\%\) (small)</td><td>\(9{,}900\) (large)</td><td>\(495\)</td></tr>
+</table>
+<ul>
+<li class="fragment">A small rate of a large group beats a large rate of a small group: \(495&gt;99\).</li>
+<li class="fragment">In Bayes&rsquo; terms: the prior \(\mathbb P(\text{sick})=0.01\) is small, so the top \(0.0099\) is small next to \(0.0495\) in the bottom.</li>
+<li class="fragment">Ignoring the prior and answering \(99\%\) is a common mistake, the <strong>base-rate fallacy</strong>.</li>
+</ul>
+<div class="key-question fragment"><strong>So the test is useless?</strong> No: it moved the belief from \(1\%\) to about \(16.7\%\), about \(17\) times higher. Where the posterior lands depends on where the prior started.</div>
+<aside class="notes">"If asked about a second test: if a second positive test's errors are independent of the first one's (given sick or healthy), use 1/6 as the new prior: 0.99(1/6) / (0.99(1/6) + 0.05(5/6)) = 99/124, about 0.80. Do not put on the slide: it needs independence given the disease status, which we have not defined."</aside>
+</section>
+
+<!-- L22-18: your turn -->
+<section>
+<h4>Your turn: the medical test in a clinic where 10% are sick</h4>
+<div class="quickcheck"><strong>Your turn.</strong> The same medical test (separate example): \(\mathbb P(+\mid\text{sick})=0.99\), \(\mathbb P(+\mid\text{healthy})=0.05\). In a clinic, \(10\%\) of patients have the disease: \(\mathbb P(\text{sick})=0.1\).<br>Bayes: \(\;\mathbb P(A\mid B)=\mathbb P(B\mid A)\,\mathbb P(A)\,/\,\mathbb P(B)\), &ensp;\(\mathbb P(B)=\mathbb P(B\mid A)\,\mathbb P(A)+\mathbb P(B\mid A^c)\,\mathbb P(A^c)\).
+<ul style="list-style:none; padding-left:0.6em; margin-top:0.2em;">
+<li>(a) For \(1{,}000\) patients, fill in the counts: sick / healthy \(\times\) test \(+\) / test \(-\).</li>
+<li>(b) Compute \(\mathbb P(+)\) with the sum rule.</li>
+<li>(c) Compute \(\mathbb P(\text{sick}\mid +)\) with Bayes&rsquo; theorem. Check it against your counts.</li>
+<li>(d) The first clinic (\(1\%\) sick) gave \(\tfrac16\). What changed between the two clinics, and what did not?</li>
+</ul></div>
+<ul>
+<li class="fragment">(a) Sick \(100\): \(99\) positive, \(1\) negative. &ensp;Healthy \(900\): \(45\) positive, \(855\) negative. &ensp;Positives: \(144\).</li>
+<li class="fragment">(b) \(\mathbb P(+)=0.99\cdot0.1+0.05\cdot0.9=0.099+0.045=0.144\) &ensp;(\(=144/1{,}000\)).</li>
+<li class="fragment">(c) \(\mathbb P(\text{sick}\mid +)=\dfrac{0.099}{0.144}=\dfrac{11}{16}\approx0.69\). &ensp;Counts: \(\dfrac{99}{144}=\dfrac{11}{16}\) &#10003;.</li>
+<li class="fragment">(d) The test did not change: same likelihoods \(0.99\) and \(0.05\). Only the prior changed, \(1\%\to10\%\), and the posterior went from \(\tfrac16\) to \(\tfrac{11}{16}\).</li>
+</ul>
+</section>
+
+<!-- L22-19: back to the question -->
+<section>
+<h4>Back to the question: how much does information change a belief?</h4>
+<img src="../images/unit06/u6-L22-fig04-prior.png" alt="The posterior P(sick given +) plotted against the prior P(sick) from 0 to 0.5, for the test with P(+ given sick) = 0.99 and P(+ given healthy) = 0.05. The curve rises steeply and then levels off. Marked points: prior 1% gives 1/6, about 0.17; prior 10% gives 11/16, about 0.69; prior 50% gives 99/104, about 0.95." style="float:right; max-height:380px; max-width:44%; margin:0 0 0.5em 1em; border-radius:6px;">
+<p>Medical test (separate example), \(\mathbb P(+\mid\text{sick})=0.99\), \(\mathbb P(+\mid\text{healthy})=0.05\). For each prior \(p=\mathbb P(\text{sick})\), Bayes gives
+\[\mathbb P(\text{sick}\mid +)=\frac{0.99\,p}{0.99\,p+0.05\,(1-p)}.\]</p>
+<table class="fragment" style="width:auto; margin:0.3em 0; font-size:0.95em;">
+<tr><th>prior \(\mathbb P(\text{sick})\)</th><th>posterior \(\mathbb P(\text{sick}\mid +)\)</th></tr>
+<tr><td>\(1\%\)</td><td>\(\tfrac16\approx0.17\)</td></tr>
+<tr><td>\(10\%\)</td><td>\(\tfrac{11}{16}\approx0.69\)</td></tr>
+<tr><td>\(50\%\)</td><td>\(\tfrac{99}{104}\approx0.95\)</td></tr>
+</table>
+<ul>
+<li class="fragment">A positive test moves every prior up, but <strong>where it lands depends on the prior</strong>.</li>
+<li class="fragment">The top of Bayes&rsquo; formula is likelihood \(\times\) prior: both matter.</li>
+<li class="fragment">Our students: told \(T\ge1\), the belief that \(R=1\) went from \(\tfrac13\) to \(\tfrac12\).</li>
+</ul>
+<aside class="notes">"50%: 0.99(0.5) / (0.99(0.5) + 0.05(0.5)) = 0.99/1.04 = 99/104."</aside>
+</section>
+
+<!-- L22-20: takeaways 1 -->
+<section>
+<h4>L22 takeaways (1 of 2): conditional probability and two rules</h4>
+<ul>
+<li class="fragment">Conditional probability: \(\;\mathbb P(A\mid B)=\dfrac{\mathbb P(A\cap B)}{\mathbb P(B)}\), \(\mathbb P(B)&gt;0\). Keep only the outcomes in \(B\), rescale to total \(1\) (MML (6.13), p.180). <span class="tier-m">[MASTER]</span>
+<ul><li>Our data: \(\mathbb P(R=1)=\tfrac13\), but \(\mathbb P(R=1\mid T\ge1)=\tfrac12\). In general \(\mathbb P(A\mid B)\neq \mathbb P(B\mid A)\): here \(\mathbb P(T\ge1\mid R=1)=1\).</li></ul></li>
+<li class="fragment">Product rule: \(\;\mathbb P(A\cap B)=\mathbb P(A\mid B)\,\mathbb P(B)=\mathbb P(B\mid A)\,\mathbb P(A)\) (MML (6.22), p.184). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Sum rule: \(\;\mathbb P(R=r)=\sum_t \mathbb P(T=t,\,R=r)\): the column sums of the joint table (MML (6.20), p.184). <span class="tier-m">[MASTER]</span>
+<ul><li>For two events: \(\mathbb P(B)=\mathbb P(B\mid A)\,\mathbb P(A)+\mathbb P(B\mid A^c)\,\mathbb P(A^c)\).</li></ul></li>
+</ul>
+</section>
+
+<!-- L22-21: takeaways 2 -->
+<section>
+<h4>L22 takeaways (2 of 2): independence and Bayes&rsquo; theorem</h4>
+<ul>
+<li class="fragment">Independence: \(\;\mathbb P(A\cap B)=\mathbb P(A)\,\mathbb P(B)\), i.e. \(\mathbb P(A\mid B)=\mathbb P(A)\) (MML Def. 6.10, p.194). Two picks with putting back: independent; without: not. <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Bayes&rsquo; theorem: \(\;\mathbb P(A\mid B)=\dfrac{\mathbb P(B\mid A)\,\mathbb P(A)}{\mathbb P(B)}\): posterior = likelihood \(\times\) prior / evidence (MML (6.23), p.185). <span class="tier-m">[MASTER]</span>
+<ul><li>Bayes reverses the condition: from \(\mathbb P(+\mid\text{sick})\) to \(\mathbb P(\text{sick}\mid +)\).</li>
+<li>The prior matters: \(\mathbb P(+\mid\text{sick})=0.99\), yet \(\mathbb P(\text{sick}\mid +)=\tfrac16\) when \(1\%\) are sick, \(\tfrac{11}{16}\) when \(10\%\) are. Ignoring the prior is the base-rate fallacy.</li></ul></li>
+<li class="fragment">Looking ahead: in L25 the unknown &ldquo;cause&rdquo; will be the weights \(\mathbf w\) of a model and the information will be the data, which connects Bayes&rsquo; theorem to ridge regression (L18). <span class="tier-u">[UNDERSTAND]</span></li>
+</ul>
+<div class="key-question fragment">L21: \(\mathbb E[R]=0\), yet the residuals themselves are \(-0.5\) and \(1\): \(\mathbb E[R]\) says nothing about how large the errors are. <strong>How far from its average is a random variable, typically? L23: variance.</strong></div>
+<aside class="notes">"Cut 2026-11-12 (ChatGPT review): the slide 'Where Bayes' theorem returns: the weights of a model (L25)' [UNDERSTAND]. It had a table prior / likelihood / posterior for the medical test and for a model's weights w (prior = belief about w before the data, e.g. huge weights are unlikely; likelihood = how probable the data y are if the weights were w; posterior = belief about w after the data), the MAP estimate (MML 9.2.3, (9.24), p.300), and 'with the noise model of L24 and a prior that makes large weights unlikely, MAP is ridge regression (L18): minimize SSE(w) + lambda ||w||^2; the prior is the penalty'. Densities (L24) are needed first, so L25 does this properly."</aside>
+</section>
+
 </div>
 </div>
 
