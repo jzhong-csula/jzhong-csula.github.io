@@ -138,24 +138,24 @@
 <ul>
 <li>The <strong>sample space</strong> \(\Omega\) is the set of all possible outcomes.</li>
 <li>An <strong>event</strong> is a subset \(A\subseteq\Omega\).</li>
-<li>The <strong>probability</strong> \(P\) assigns a number \(P(A)\) to each event \(A\), with three rules:
+<li>The <strong>probability</strong> \(\mathbb P\) assigns a number \(\mathbb P(A)\) to each event \(A\), with three rules:
 <ol>
-<li>\(0\le P(A)\le 1\);</li>
-<li>\(P(\Omega)=1\);</li>
-<li>if \(A\) and \(B\) share no outcome (\(A\cap B=\emptyset\)), then \(P(A\cup B)=P(A)+P(B)\).</li>
+<li>\(0\le \mathbb P(A)\le 1\);</li>
+<li>\(\mathbb P(\Omega)=1\);</li>
+<li>if \(A\) and \(B\) share no outcome (\(A\cap B=\emptyset\)), then \(\mathbb P(A\cup B)=\mathbb P(A)+\mathbb P(B)\).</li>
 </ol></li>
 </ul>
 </div>
 <table class="fragment" style="width:auto; margin:0.2em auto; font-size:0.88em;">
 <tr><th>rule</th><th>in words</th><th>the die</th></tr>
-<tr><td>1</td><td>a probability is between \(0\) and \(1\)</td><td>\(P(\{6\})=\tfrac16\)</td></tr>
-<tr><td>2</td><td>some outcome happens</td><td>\(P(\{1,\dots,6\})=1\)</td></tr>
-<tr><td>3</td><td>no shared outcome: add</td><td>\(P(\{2,4,6\})=\tfrac16+\tfrac16+\tfrac16=\tfrac12\)</td></tr>
+<tr><td>1</td><td>a probability is between \(0\) and \(1\)</td><td>\(\mathbb P(\{6\})=\tfrac16\)</td></tr>
+<tr><td>2</td><td>some outcome happens</td><td>\(\mathbb P(\{1,\dots,6\})=1\)</td></tr>
+<tr><td>3</td><td>no shared outcome: add</td><td>\(\mathbb P(\{2,4,6\})=\tfrac16+\tfrac16+\tfrac16=\tfrac12\)</td></tr>
 </table>
 <ul>
-<li class="fragment">Equally likely outcomes: \(P(A)=|A|\,/\,|\Omega|\), &ensp;\(|A|\) = number of outcomes in \(A\).</li>
-<li class="fragment"><strong>Complement</strong> \(A^c\) = outcomes outside \(A\): &ensp;\(P(A^c)=1-P(A)\) (rules 3, 2). &ensp;Die: \(P(\text{not a }6)=\tfrac56\).</li>
-<li class="fragment">If \(A\), \(B\) share outcomes, subtract the shared part once: \(P(A\cup B)=P(A)+P(B)-P(A\cap B)\).</li>
+<li class="fragment">Equally likely outcomes: \(\mathbb P(A)=|A|\,/\,|\Omega|\), &ensp;\(|A|\) = number of outcomes in \(A\).</li>
+<li class="fragment"><strong>Complement</strong> \(A^c\) = outcomes outside \(A\): &ensp;\(\mathbb P(A^c)=1-\mathbb P(A)\) (rules 3, 2). &ensp;Die: \(\mathbb P(\text{not a }6)=\tfrac56\).</li>
+<li class="fragment">If \(A\), \(B\) share outcomes, subtract the shared part once: \(\mathbb P(A\cup B)=\mathbb P(A)+\mathbb P(B)-\mathbb P(A\cap B)\).</li>
 </ul>
 <aside class="notes">"MML p.175 states rules 1 and 2 in words. Rule 3 completes Kolmogorov's axioms, which MML names on pp.174-175 but does not list. Strictly the axiom is for countably many disjoint events; two at a time is all we need." "MML calls the collection of events the event space; for a finite Omega it is every subset." "Complement: A and A^c share nothing and together make Omega, so rule 3 then rule 2: P(A) + P(A^c) = P(Omega) = 1. L22 uses A^c."
 Cut 2026-11-12 (ChatGPT review): the separate slide "Rule 3 needs 'no shared outcome': what goes wrong without it" is now the last bullet. If a student asks: die, A = even = {2,4,6}, B = at least 5 = {5,6}. Adding anyway: 1/2 + 1/3 = 5/6. Counting: A u B = {2,4,5,6}, P = 4/6 = 2/3. Not equal: the face 6 is in both (A n B = {6}), and adding counts it twice. Subtract it once: 1/2 + 1/3 - 1/6 = 2/3.</aside>
@@ -167,7 +167,7 @@ Cut 2026-11-12 (ChatGPT review): the separate slide "Rule 3 needs 'no shared out
 <img src="../images/unit06/u6-L21-fig02-rv-map.png" alt="Top: random, which student omega is chosen. The sample space, three boxes student 1, student 2, student 3, each with probability 1/3. Arrows labelled R go down to a number line: students 1 and 3 to -0.5, student 2 to 1. Bottom: fixed, student omega's residual R(omega)." style="float:right; max-height:330px; max-width:46%; margin:0 0 0.5em 1em; border-radius:6px;">
 <ul>
 <li>Experiment: choose one student; each equally likely.</li>
-<li>Sample space \(\Omega=\{1,2,3\}\), the student&rsquo;s number; \(\;P(\{\omega\})=\tfrac13\) for each \(\omega\).</li>
+<li>Sample space \(\Omega=\{1,2,3\}\), the student&rsquo;s number; \(\;\mathbb P(\{\omega\})=\tfrac13\) for each \(\omega\).</li>
 </ul>
 <table class="fragment" style="width:auto; margin:0.3em 0; font-size:0.95em;">
 <tr><th>student \(\omega\)</th><th>\(t\)</th><th>\(y\)</th><th>\(\hat y=1.5+0.5t\)</th><th>residual \(y-\hat y\)</th></tr>
@@ -195,7 +195,7 @@ Cut 2026-11-12 (ChatGPT review): the separate slide "Rule 3 needs 'no shared out
 <li class="fragment">Notation: random variables are capital letters; a lowercase \(r\) is one value \(R\) can take. We never use \(X\): \(X\) is still the data matrix of Units 2&ndash;5.</li>
 <li class="fragment">An event written with \(R\) (MML (6.8), p.177):
 \[\{R=-0.5\}=\{\omega\in\Omega:\ R(\omega)=-0.5\}=\{1,3\}.\]</li>
-<li class="fragment">Its probability, by rule 3 (\(\{1\}\) and \(\{3\}\) share no outcome): \(\;P(R=-0.5)=P(\{1,3\})=\tfrac13+\tfrac13=\tfrac23\).</li>
+<li class="fragment">Its probability, by rule 3 (\(\{1\}\) and \(\{3\}\) share no outcome): \(\;\mathbb P(R=-0.5)=\mathbb P(\{1,3\})=\tfrac13+\tfrac13=\tfrac23\).</li>
 </ul>
 <aside class="notes">"The die is a random variable too: D(omega) = omega, the face shown, on Omega = {1,...,6}." (moved here from a bullet, 2026-11-12, to keep the slide on our data)</aside>
 </section>
@@ -206,23 +206,23 @@ Cut 2026-11-12 (ChatGPT review): the separate slide "Rule 3 needs 'no shared out
 <img src="../images/unit06/u6-L21-fig03-pmf.png" alt="Bar chart of the distribution of R: a bar of height 2/3 at -0.5 and a bar of height 1/3 at 1" style="float:right; max-height:320px; max-width:42%; margin:0 0 0.5em 1em; border-radius:6px;">
 <p>Which values can \(R\) take, and how likely is each? &ensp;(\(R\) = residual of a random student, \(R(1)=R(3)=-0.5\), \(R(2)=1\).)</p>
 <table class="fragment" style="width:auto; margin:0.3em 0; font-size:0.95em;">
-<tr><th>value \(r\)</th><th>event \(\{R=r\}\)</th><th>\(P(R=r)\)</th></tr>
+<tr><th>value \(r\)</th><th>event \(\{R=r\}\)</th><th>\(\mathbb P(R=r)\)</th></tr>
 <tr><td>\(-0.5\)</td><td>\(\{1,3\}\)</td><td>\(\tfrac13+\tfrac13=\tfrac23\)</td></tr>
 <tr><td>\(1\)</td><td>\(\{2\}\)</td><td>\(\tfrac13\)</td></tr>
 <tr><td>total</td><td>\(\Omega\)</td><td>\(1\)</td></tr>
 </table>
 <div class="mathbox fragment" style="clear:both;">
-<strong>Definition</strong> (MML &sect;6.1.2, p.177; &sect;6.2, p.178). The <strong>distribution</strong> of a discrete random variable \(R\) is the list of its values \(r\) with their probabilities \(P(R=r)\). As a function of \(r\), \(P(R=r)\) is the <strong>probability mass function</strong> (pmf).
+<strong>Definition</strong> (MML &sect;6.1.2, p.177; &sect;6.2, p.178). The <strong>distribution</strong> of a discrete random variable \(R\) is the list of its values \(r\) with their probabilities \(\mathbb P(R=r)\). As a function of \(r\), \(\mathbb P(R=r)\) is the <strong>probability mass function</strong> (pmf).
 </div>
 <ul>
-<li class="fragment">Every pmf: \(P(R=r)\ge0\) and \(\sum_r P(R=r)=1\), because the events \(\{R=r\}\) share no outcome and together make \(\Omega\) (rules 1&ndash;3).</li>
+<li class="fragment">Every pmf: \(\mathbb P(R=r)\ge0\) and \(\sum_r \mathbb P(R=r)=1\), because the events \(\{R=r\}\) share no outcome and together make \(\Omega\) (rules 1&ndash;3).</li>
 </ul>
 </section>
 
 <!-- L21-07: motivation for expectation -->
 <section>
 <h4>The residual of a random student: two ways to average it</h4>
-<p>Residuals of our three students: \(\mathbf r=(-0.5,\ 1,\ -0.5)^\top\). &ensp;Distribution of \(R\): \(P(R=-0.5)=\tfrac23\), \(P(R=1)=\tfrac13\).</p>
+<p>Residuals of our three students: \(\mathbf r=(-0.5,\ 1,\ -0.5)^\top\). &ensp;Distribution of \(R\): \(\mathbb P(R=-0.5)=\tfrac23\), \(\mathbb P(R=1)=\tfrac13\).</p>
 <ul>
 <li class="fragment"><strong>Student by student</strong>: \(\;\dfrac{r_1+r_2+r_3}{3}=\dfrac{-0.5+1-0.5}{3}=0\).</li>
 <li class="fragment"><strong>Value by value</strong>: \(-0.5\) for \(2\) of the \(3\) students, \(1\) for \(1\) of \(3\):
@@ -238,9 +238,9 @@ Cut 2026-11-12 (ChatGPT review): the separate slide "Rule 3 needs 'no shared out
 <h4>Expected value <span class="tier-m">[MASTER]</span></h4>
 <div class="mathbox">
 <strong>Definition</strong> (MML Def. 6.3, eq. (6.29), p.187). For a discrete random variable \(R\) and a function \(g\), the <strong>expected value</strong> of \(g(R)\) is
-\[\mathbb E[g(R)]=\sum_{r}g(r)\,P(R=r),\]
+\[\mathbb E[g(R)]=\sum_{r}g(r)\,\mathbb P(R=r),\]
 the sum over all values \(r\) of \(R\). With \(g(r)=r\) it is the <strong>mean</strong> of \(R\) (MML Def. 6.4, pp.187&ndash;188):
-\[\mathbb E[R]=\sum_{r}r\,P(R=r).\]
+\[\mathbb E[R]=\sum_{r}r\,\mathbb P(R=r).\]
 </div>
 <ul>
 <li class="fragment">MML writes \(\mathbb E_X\): the subscript names the random variable whose distribution is used. We drop it when only one random variable is in play.</li>
@@ -253,7 +253,7 @@ the sum over all values \(r\) of \(R\). With \(g(r)=r\) it is the <strong>mean</
 <section>
 <h4>Our data: \(\mathbb E[R]=0\), the residuals average to \(0\)</h4>
 <img src="../images/unit06/u6-L21-fig04-balance.png" alt="The two bars of the distribution of R, height 2/3 at -0.5 and 1/3 at 1, balanced on a triangle at 0. Left: 2/3 times 0.5 = 1/3. Right: 1/3 times 1 = 1/3. Labelled E[R] = 0." style="float:right; max-height:300px; max-width:42%; margin:0 0 0.5em 1em; border-radius:6px;">
-<p>\(\mathbb E[R]=\sum_r r\,P(R=r)\), with \(P(R=-0.5)=\tfrac23\), \(P(R=1)=\tfrac13\):</p>
+<p>\(\mathbb E[R]=\sum_r r\,\mathbb P(R=r)\), with \(\mathbb P(R=-0.5)=\tfrac23\), \(\mathbb P(R=1)=\tfrac13\):</p>
 \[\mathbb E[R]=(-0.5)\cdot\tfrac23+1\cdot\tfrac13=0.\]
 <ul>
 <li class="fragment">Two students: the line is \(0.5\) too high. One student: \(1\) too low. The residuals average to \(0\): the line is not too high or too low on average.</li>
@@ -270,7 +270,7 @@ the sum over all values \(r\) of \(R\). With \(g(r)=r\) it is the <strong>mean</
 <table style="width:auto; margin:0.4em auto; font-size:0.9em;">
 <tr><th>question</th><th>answer</th></tr>
 <tr class="fragment"><td>Equally likely outcomes: is the expected value just the plain average?</td><td><strong>Yes.</strong> \(N\) outcomes, each \(\tfrac1N\), values \(z_1,\dots,z_N\): \(\;\sum_i z_i\cdot\tfrac1N=\bar z\), Unit 3&rsquo;s empirical mean (MML Def. 6.9, p.192).<br>Ours: \(\tfrac13(-0.5+1-0.5)=0\).</td></tr>
-<tr class="fragment"><td>Is the expected value a value we will see?</td><td><strong>Not always.</strong> A separate example, a fair die \(D\), \(P(D=k)=\tfrac16\): \(\;\mathbb E[D]=\tfrac16(1+2+\dots+6)=3.5\), not a face. It is a weighted average, a balance point.</td></tr>
+<tr class="fragment"><td>Is the expected value a value we will see?</td><td><strong>Not always.</strong> A separate example, a fair die \(D\), \(\mathbb P(D=k)=\tfrac16\): \(\;\mathbb E[D]=\tfrac16(1+2+\dots+6)=3.5\), not a face. It is a weighted average, a balance point.</td></tr>
 <tr class="fragment"><td>\(\mathbb E[R]=0\): will the line also average \(0\) error on <strong>new</strong> students?</td><td><strong>Not from this.</strong> \(R\) chooses among our three students only, so \(\mathbb E[R]\) describes these data. New students need a model of new data: L24&ndash;L25.</td></tr>
 </table>
 <div class="key-question fragment">\(\mathbb E[R]=0\) does not say how far \(R\) is from \(0\). That number is the <strong>variance</strong>: L23. (Unit 3 defined the empirical variance of a list; L23 gives its version for a random variable.)</div>
@@ -303,11 +303,11 @@ the sum over all values \(r\) of \(R\). With \(g(r)=r\) it is the <strong>mean</
 <strong>Theorem</strong> (MML Remark, eq. (6.34), p.189; eq. (6.46), p.193). For random variables \(R\), \(S\) on the same sample space and numbers \(a\), \(b\):
 \[\mathbb E[aR+b]=a\,\mathbb E[R]+b,\qquad \mathbb E[R+S]=\mathbb E[R]+\mathbb E[S].\]
 </div>
-<p class="fragment"><strong>Proof of the first rule.</strong> Assume: \(R\) is discrete with values \(r\) and probabilities \(P(R=r)\). To prove: \(\mathbb E[aR+b]=a\,\mathbb E[R]+b\). Method: Def. 6.3 with \(g(r)=ar+b\), then split the sum.</p>
+<p class="fragment"><strong>Proof of the first rule.</strong> Assume: \(R\) is discrete with values \(r\) and probabilities \(\mathbb P(R=r)\). To prove: \(\mathbb E[aR+b]=a\,\mathbb E[R]+b\). Method: Def. 6.3 with \(g(r)=ar+b\), then split the sum.</p>
 <ol>
-<li class="fragment">\(\mathbb E[aR+b]=\sum_r (ar+b)\,P(R=r)\) &emsp;&mdash; Def. 6.3, \(g(r)=ar+b\)</li>
-<li class="fragment">\(\sum_r (ar+b)\,P(R=r)=a\sum_r r\,P(R=r)+b\sum_r P(R=r)\) &emsp;&mdash; split the sum</li>
-<li class="fragment">\(a\sum_r r\,P(R=r)+b\sum_r P(R=r)=a\,\mathbb E[R]+b\cdot1\) &emsp;&mdash; definition of \(\mathbb E[R]\); the probabilities add to \(1\)</li>
+<li class="fragment">\(\mathbb E[aR+b]=\sum_r (ar+b)\,\mathbb P(R=r)\) &emsp;&mdash; Def. 6.3, \(g(r)=ar+b\)</li>
+<li class="fragment">\(\sum_r (ar+b)\,\mathbb P(R=r)=a\sum_r r\,\mathbb P(R=r)+b\sum_r \mathbb P(R=r)\) &emsp;&mdash; split the sum</li>
+<li class="fragment">\(a\sum_r r\,\mathbb P(R=r)+b\sum_r \mathbb P(R=r)=a\,\mathbb E[R]+b\cdot1\) &emsp;&mdash; definition of \(\mathbb E[R]\); the probabilities add to \(1\)</li>
 </ol>
 <ul>
 <li class="fragment">The second rule needs no extra condition: \(R\) and \(S\) may depend on each other, as \(\hat Y\) and \(R\) do. Its proof adds outcome by outcome; MML (6.46).</li>
@@ -389,11 +389,11 @@ the sum over all values \(r\) of \(R\). With \(g(r)=r\) it is the <strong>mean</
 <p>Three words: values \(\mathbf v_1=(6,0)^\top\), \(\mathbf v_2=(0,6)^\top\), \(\mathbf v_3=(6,6)^\top\); softmax weights \(\mathbf p=\left(\tfrac16,\tfrac13,\tfrac12\right)^\top\); output \(\sum_j p_j\mathbf v_j=(4,5)^\top\).</p>
 <ul>
 <li class="fragment">The softmax weights are \(\ge0\) and add to \(1\): a probability distribution on the words \(\{1,2,3\}\).</li>
-<li class="fragment">So we may <strong>read</strong> them as the distribution of a random word \(J\), with \(P(J=j)=p_j\):</li>
+<li class="fragment">So we may <strong>read</strong> them as the distribution of a random word \(J\), with \(\mathbb P(J=j)=p_j\):</li>
 </ul>
 <table class="fragment" style="width:auto; margin:0.2em auto; font-size:0.92em;">
 <tr><th>word \(j\)</th><td>\(1\)</td><td>\(2\)</td><td>\(3\)</td></tr>
-<tr><th>\(P(J=j)\)</th><td>\(\tfrac16\)</td><td>\(\tfrac13\)</td><td>\(\tfrac12\)</td></tr>
+<tr><th>\(\mathbb P(J=j)\)</th><td>\(\tfrac16\)</td><td>\(\tfrac13\)</td><td>\(\tfrac12\)</td></tr>
 <tr><th>\(\mathbf v_j\)</th><td>\((6,0)^\top\)</td><td>\((0,6)^\top\)</td><td>\((6,6)^\top\)</td></tr>
 </table>
 <ul>
@@ -416,7 +416,7 @@ the sum over all values \(r\) of \(R\). With \(g(r)=r\) it is the <strong>mean</
 </ul></div>
 <ul>
 <li class="fragment">(a) \(\hat{\mathbf y}=(1,2,3,4)^\top\), so \(\mathbf r=\mathbf y-\hat{\mathbf y}=(1,\ -2,\ 1,\ 0)^\top\).</li>
-<li class="fragment">(b) \(P(R=-2)=\tfrac14\), &ensp;\(P(R=0)=\tfrac14\), &ensp;\(P(R=1)=\tfrac24=\tfrac12\) &ensp;(two students have residual \(1\)).</li>
+<li class="fragment">(b) \(\mathbb P(R=-2)=\tfrac14\), &ensp;\(\mathbb P(R=0)=\tfrac14\), &ensp;\(\mathbb P(R=1)=\tfrac24=\tfrac12\) &ensp;(two students have residual \(1\)).</li>
 <li class="fragment">(c) \(\mathbb E[R]=(-2)\cdot\tfrac14+0\cdot\tfrac14+1\cdot\tfrac12=0\), as for every least-squares line with an intercept.</li>
 <li class="fragment">(d) \(\mathbb E[3R+2]=3\cdot0+2=2\). &ensp;Check: \(3R+2\) takes \(-4,\ 2,\ 5\) with \(\tfrac14,\tfrac14,\tfrac12\): \(\;-1+\tfrac12+\tfrac52=2\) ✓</li>
 </ul>
@@ -444,11 +444,11 @@ the sum over all values \(r\) of \(R\). With \(g(r)=r\) it is the <strong>mean</
 <section>
 <h4>L21 takeaways (1 of 2): probability, random variables, expected value</h4>
 <ul>
-<li class="fragment">Sample space \(\Omega\): all outcomes. Event: a subset \(A\subseteq\Omega\). Probability: \(0\le P(A)\le1\), \(P(\Omega)=1\), add over events with no shared outcome; \(P(A^c)=1-P(A)\). <span class="tier-m">[MASTER]</span></li>
-<li class="fragment">Random variable: a function \(R:\Omega\to\R\); the chance is in which outcome \(\omega\) occurs. Its distribution: each value \(r\) with \(P(R=r)\) (the pmf); probabilities \(\ge0\), adding to \(1\). <span class="tier-m">[MASTER]</span></li>
-<li class="fragment">Expected value (MML Def. 6.3): \(\mathbb E[g(R)]=\sum_r g(r)\,P(R=r)\); the mean \(\mathbb E[R]=\sum_r r\,P(R=r)\). Equally likely outcomes: the plain average. <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Sample space \(\Omega\): all outcomes. Event: a subset \(A\subseteq\Omega\). Probability: \(0\le \mathbb P(A)\le1\), \(\mathbb P(\Omega)=1\), add over events with no shared outcome; \(\mathbb P(A^c)=1-\mathbb P(A)\). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Random variable: a function \(R:\Omega\to\R\); the chance is in which outcome \(\omega\) occurs. Its distribution: each value \(r\) with \(\mathbb P(R=r)\) (the pmf); probabilities \(\ge0\), adding to \(1\). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Expected value (MML Def. 6.3): \(\mathbb E[g(R)]=\sum_r g(r)\,\mathbb P(R=r)\); the mean \(\mathbb E[R]=\sum_r r\,\mathbb P(R=r)\). Equally likely outcomes: the plain average. <span class="tier-m">[MASTER]</span></li>
 <li class="fragment">Linearity: \(\mathbb E[aR+b]=a\,\mathbb E[R]+b\), &ensp;\(\mathbb E[R+S]=\mathbb E[R]+\mathbb E[S]\). <span class="tier-m">[MASTER]</span></li>
-<li class="fragment">Our data, residual of a random student: \(P(R=-0.5)=\tfrac23\), \(P(R=1)=\tfrac13\), \(\mathbb E[R]=0\). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Our data, residual of a random student: \(\mathbb P(R=-0.5)=\tfrac23\), \(\mathbb P(R=1)=\tfrac13\), \(\mathbb E[R]=0\). <span class="tier-m">[MASTER]</span></li>
 <li class="fragment">\(\mathbb E[R]=0\) for every least-squares line with an intercept (\(\mathbf 1^\top\mathbf r=0\), L12): the residuals average to \(0\) (the line is not too high or too low on average); this says nothing about how large the errors are. <span class="tier-u">[UNDERSTAND]</span></li>
 </ul>
 </section>
@@ -459,9 +459,9 @@ the sum over all values \(r\) of \(R\). With \(g(r)=r\) it is the <strong>mean</
 <ul>
 <li class="fragment">Attention output for one word: a weighted average \(\sum_j p_j\mathbf v_j\) of the words&rsquo; value vectors. <span class="tier-m">[MASTER]</span></li>
 <li class="fragment">The weights come from relevance scores. Softmax \(p_j=e^{s_j}\big/\sum_k e^{s_k}\) turns any scores into a probability distribution: positive, adding to \(1\), larger score \(\Rightarrow\) larger weight, unchanged if a constant is added to every score. <span class="tier-m">[MASTER]</span></li>
-<li class="fragment">Reading the weights as \(P(J=j)\) for a random word \(J\): the output is \(\mathbb E[\mathbf v_J]\). A reading only: attention does not choose a word at random. <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Reading the weights as \(\mathbb P(J=j)\) for a random word \(J\): the output is \(\mathbb E[\mathbf v_J]\). A reading only: attention does not choose a word at random. <span class="tier-m">[MASTER]</span></li>
 </ul>
-<div class="key-question fragment">Today each student had probability \(\tfrac13\), fixed. Suppose we <strong>learn something</strong>: the chosen student studied at least \(1\) hour. Is \(P(R=1)\) still \(\tfrac13\)? <strong>How should probabilities change when we learn something? L22: conditional probability and Bayes&rsquo; theorem.</strong></div>
+<div class="key-question fragment">Today each student had probability \(\tfrac13\), fixed. Suppose we <strong>learn something</strong>: the chosen student studied at least \(1\) hour. Is \(\mathbb P(R=1)\) still \(\tfrac13\)? <strong>How should probabilities change when we learn something? L22: conditional probability and Bayes&rsquo; theorem.</strong></div>
 </section>
 
 </div>
