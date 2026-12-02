@@ -900,6 +900,1363 @@ Random variables \(R_1\), \(R_2\) are independent if \(\;\mathbb P(R_1=r,\,R_2=s
 <aside class="notes">"Cut 2026-11-12 (ChatGPT review): the slide 'Where Bayes' theorem returns: the weights of a model (L25)' [UNDERSTAND]. It had a table prior / likelihood / posterior for the medical test and for a model's weights w (prior = belief about w before the data, e.g. huge weights are unlikely; likelihood = how probable the data y are if the weights were w; posterior = belief about w after the data), the MAP estimate (MML 9.2.3, (9.24), p.300), and 'with the noise model of L24 and a prior that makes large weights unlikely, MAP is ridge regression (L18): minimize SSE(w) + lambda ||w||^2; the prior is the penalty'. Densities (L24) are needed first, so L25 does this properly."</aside>
 </section>
 
+<!-- ════════════════ L23 ════════════════ -->
+<!-- ═══════════════════════════════════════════════════════════════
+     L23 — VARIANCE AND COVARIANCE (AND WHY ATTENTION DIVIDES BY sqrt(d_k))
+     Brief: docs/plans/unit06.md (L23/L24 swapped against the August notes).
+     Raw material: lectures/week12/L24_notes.md, incl. Concept Block 5 (D-032).
+     Revised 2026-11-12 after the ChatGPT review (docs/records/cross_checks/2026-11-12-unit6-deck_*.md):
+        attention block reordered (problem -> sum -> variance of a sum -> V[q^T k] = d -> divide by sqrt d_k);
+        toy-model caveat beside the theorem; covariance matrix and Unit 3's S on one page; 27 -> 24 slides.
+     Polished 2026-11-17 against AGENTS.md section 10: shifted line now before the raw-score theorem (compute, then prove);
+        V[aR+b] slide shows its two examples before the theorem; d = 2 score probabilities derived on the slide;
+        "chosen" scores (8,0,-8) and values 10,20,30 labelled; quote "extremely small gradients" is sec. 3.2.1 text, not fn 4.
+     Data (Units 4-6): t = (0,1,2)^T hours, y = (1,3,2)^T points.
+        best line 1.5 + 0.5 t: r = (-0.5, 1, -0.5)^T, E[R] = 0, V[R] = E[R^2] = 1/2 = MSE = SSE/3
+        y-hat = 3 - t (labelled): r = (-2, 1, 1)^T, E[R] = 0, V[R] = 2
+        y-hat = 2 + 0.5 t (labelled): r = (-1, 0.5, -1)^T, E[R] = -1/2, V[R] = 1/2, MSE = 3/4
+        y-hat = 2 (Your turn): r = (-1, 1, 0)^T, V[R] = 2/3, Cov[T,R] = 1/3
+        hours T, points Y: E = 1, 2; V = 2/3, 2/3; Cov[T,Y] = 1/3; Cov[T,R_best] = 0
+     Unit 3's S = [[5,3],[3,5]] = covariance matrix of a uniformly selected one of its four students.
+     Attention: Vaswani et al. 2017, sec. 3.2.1, footnote 4. +-1 coin entries as a toy model.
+     Numbers verified with fractions: runs_local/unit06/verify_L23.py.
+     Figures: slides/figures/gen_u6_L23.py.
+     ═══════════════════════════════════════════════════════════════ -->
+
+<!-- L23-00: title -->
+<section>
+<h2 style="font-size:1.3em;">L23 — Variance and Covariance (and Why Attention Divides by \(\sqrt{d_k}\))</h2>
+<p><strong>Reading:</strong></p>
+<ul>
+<li>MML &sect;6.4.1, p.190: Def. 6.5 (covariance), variance and standard deviation (after eq. (6.36)), Def. 6.7 (variance; the covariance matrix)</li>
+<li>MML &sect;6.4.2&ndash;6.4.3, p.192&ndash;193: Def. 6.9 (empirical covariance), eqs. (6.43) and (6.44)</li>
+<li>MML &sect;6.4.4&ndash;6.4.5, p.193&ndash;194: eq. (6.48), variance of a sum; Def. 6.10, independence, and what it implies</li>
+<li>Vaswani et al. (2017), <em>Attention Is All You Need</em>, &sect;3.2.1 and its footnote 4</li>
+</ul>
+<p class="fragment"><strong>The plan:</strong></p>
+<ol>
+<li class="fragment">How large are the errors, typically? <span style="color:rgb(30,90,160)"><strong>Variance</strong></span>, standard deviation; MSE as an expected squared error.</li>
+<li class="fragment">Do two features move together? <span style="color:rgb(30,90,160)"><strong>Covariance</strong></span>; the covariance matrix (Unit 3&rsquo;s \(S\)).</li>
+<li class="fragment">Why attention divides by \(\sqrt{d_k}\): large scores, a score as a <span style="color:rgb(30,90,160)"><strong>sum of many terms</strong></span>, and the variance of a sum.</li>
+</ol>
+</section>
+
+<!-- ─────────────── Part 1: variance ─────────────── -->
+
+<!-- L23-01: where L21 left us -->
+<section>
+<h4>Where L21 left us: the residuals average to \(0\). How large are the errors?</h4>
+<img src="../images/unit06/u6-L23-fig01-two-lines.png" alt="Two panels with the three students' points (0,1), (1,3), (2,2). Left: the best line y-hat = 1.5 + 0.5 t, residuals -0.5, 1, -0.5 drawn as dashed segments. Right: the line y-hat = 3 - t going downhill, residuals -2, 1, 1." style="float:right; max-height:300px; max-width:50%; margin:0 0 0.5em 1em; border-radius:6px;">
+<ul>
+<li>Data: \(\mathbf t=(0,1,2)^\top\) hours, \(\mathbf y=(1,3,2)^\top\) points; best line \(\hat y=1.5+0.5t\) (L10).</li>
+<li>Pick one of the three students at random, \(\tfrac13\) each. That student&rsquo;s residual is the random variable \(R\).</li>
+</ul>
+<table style="width:auto; margin:0.3em 0; font-size:0.92em;">
+<tr><th>value \(r\)</th><td>\(-0.5\)</td><td>\(1\)</td></tr>
+<tr><th>\(\mathbb P(R=r)\)</th><td>\(\tfrac23\)</td><td>\(\tfrac13\)</td></tr>
+</table>
+<ul>
+<li class="fragment">\(\mathbb E[R]=\sum_r r\,\mathbb P(R=r)=(-0.5)\cdot\tfrac23+1\cdot\tfrac13=0\): not too high or too low on average.</li>
+<li class="fragment">That says <strong>nothing about how large</strong> the errors are.</li>
+<li class="fragment">A separate line on the same data: \(\hat y=3-t\), going <strong>down</strong> while the points go up.<br>Residuals \((-2,1,1)^\top\): &ensp;\(\mathbb E[R]=(-2)\cdot\tfrac13+1\cdot\tfrac23=0\) too.</li>
+</ul>
+<div class="key-question fragment" style="clear:both;">We compare the <strong>residual distributions of the two lines</strong>. Both have \(\mathbb E[R]=0\), so the mean cannot tell them apart. <span style="color:rgb(30,90,160)"><strong>How far from its mean is \(R\), typically?</strong></span></div>
+<aside class="notes">"Same R as L21: students 1 and 3 have residual -0.5, student 2 has 1. What is random is which student we pick; each student's residual is a fixed number." "Any line through the point (mean of t, mean of y) = (1, 2) has residuals that average to 0; 3 - t is one of them, and it is clearly a bad line. So E[R] = 0 says nothing about how good the line is."</aside>
+</section>
+
+<!-- L23-02: compute first -->
+<section>
+<h4>Compute first: how far is \(R\) from its mean \(0\)? Average the squared distance</h4>
+<img src="../images/unit06/u6-L23-fig02-two-spreads.png" alt="Two stem plots of the distribution of R. Top, the best line: R = -0.5 with probability 2/3, R = 1 with probability 1/3, variance 1/2. Bottom, y-hat = 3 - t: R = -2 with probability 1/3, R = 1 with probability 2/3, variance 2. Both have mean 0, marked by a dotted line." style="float:right; max-height:330px; max-width:42%; margin:0 0 0.5em 1em; border-radius:6px;">
+<ul>
+<li>Each line has its own residual \(R\) for the randomly picked student. Right: the distribution of \(R\) for \(\hat y=1.5+0.5t\) (top) and \(\hat y=3-t\) (bottom).</li>
+<li class="fragment">Signed distances cancel: that is how both lines got \(\mathbb E[R]=0\).</li>
+<li class="fragment">So square each distance from \(0\), as Unit 3 did: \(-2\) and \(+2\) both give \(4\).</li>
+<li class="fragment">Then average with the probabilities: the expected value of a function \(g\) of \(R\) (MML Def. 6.3, eq. (6.29), p.187):
+\[\mathbb E[g(R)]=\sum_r g(r)\,\mathbb P(R=r),\qquad\text{here } g(r)=(r-0)^2 .\]</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.92em; clear:both;">
+<tr><th>line</th><th>values \(r\) of \(R\)</th><th>\(\mathbb P(R=r)\)</th><th>\((r-0)^2\)</th><th>\(\mathbb E\big[(R-0)^2\big]\)</th></tr>
+<tr><td>best, \(\hat y=1.5+0.5t\)</td><td>\(-0.5,\ 1\)</td><td>\(\tfrac23,\ \tfrac13\)</td><td>\(0.25,\ 1\)</td><td>\(\tfrac23\cdot0.25+\tfrac13\cdot1=\tfrac12\)</td></tr>
+<tr><td>\(\hat y=3-t\)</td><td>\(-2,\ 1\)</td><td>\(\tfrac13,\ \tfrac23\)</td><td>\(4,\ 1\)</td><td>\(\tfrac13\cdot4+\tfrac23\cdot1=2\)</td></tr>
+</table>
+<p class="fragment">\(\hat y=3-t\): average squared distance \(2\), <strong>four times</strong> the best line&rsquo;s \(\tfrac12\): far more spread out.</p>
+</section>
+
+<!-- L23-03: definition -->
+<section>
+<h4>Variance and standard deviation <span class="tier-m">[MASTER]</span></h4>
+<div class="mathbox">
+<strong>Definition</strong> (MML p.190: variance and standard deviation after eq. (6.36); eq. (6.43), p.192). Let \(R\) be a random variable with mean \(\mu=\mathbb E[R]\). The <strong>variance</strong> of \(R\) is
+\[\mathbb V[R]=\mathbb E\big[(R-\mu)^2\big],\]
+and the <strong>standard deviation</strong> of \(R\) is \(\sigma(R)=\sqrt{\mathbb V[R]}\).
+</div>
+<ul>
+<li class="fragment">For a distribution table: \(\;\mathbb V[R]=\sum_r (r-\mu)^2\,\mathbb P(R=r)\).</li>
+<li class="fragment">MML writes \(\mathbb V_X[x]\) and \(\mathbb E_X[x]\); we drop the subscript when the random variable is clear (MML Remark, p.190).</li>
+<li class="fragment">Units: \(R\) in points \(\Rightarrow\) \(\mathbb V[R]\) in points\(^2\), \(\sigma(R)\) in points again.</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.92em;">
+<tr><th>line</th><th>\(\mu=\mathbb E[R]\)</th><th>\(\mathbb V[R]\)</th><th>\(\sigma(R)\)</th><th>meaning</th></tr>
+<tr><td>best, \(\hat y=1.5+0.5t\)</td><td>\(0\)</td><td>\(\tfrac12\)</td><td>\(\sqrt{1/2}\approx0.71\)</td><td>a typical residual is about \(0.71\) points from \(0\)</td></tr>
+<tr><td>\(\hat y=3-t\)</td><td>\(0\)</td><td>\(2\)</td><td>\(\sqrt2\approx1.41\)</td><td>a typical residual is about \(1.41\) points from \(0\)</td></tr>
+</table>
+<aside class="notes">"The definition measures distance from the mean mu, not from 0. A residual that is always 5 has mu = 5 and variance 0: no spread at all, only an offset. The offset comes back with MSE." "Units are why we also want sigma: 'half a point squared' means nothing to a student; 0.71 points does."</aside>
+</section>
+
+<!-- L23-04: Unit 3's variance -->
+<section>
+<h4>Is this a new variance? Unit 3&rsquo;s variance is this one, for a random data point</h4>
+<ul>
+<li>Unit 3 (MML Def. 6.9, p.192): numbers \(z_1,\dots,z_n\) with mean \(\bar z=\frac1n\sum_{i}z_i\) have <strong>empirical variance</strong> \(\;\operatorname{Var}(z_1,\dots,z_n)=\frac1n\sum_{i=1}^n(z_i-\bar z)^2\).</li>
+<li>Unit 3 left the random-variable version (MML Def. 6.7, p.190) for Unit 6. How do the two meet?</li>
+<li class="fragment">Pick one of the \(n\) numbers at random, each with probability \(\tfrac1n\). Call it \(G\). Then
+<ul>
+<li>\(\mathbb E[G]=\sum_i z_i\cdot\tfrac1n=\bar z\)</li>
+<li>\(\mathbb V[G]=\sum_i (z_i-\bar z)^2\cdot\tfrac1n=\operatorname{Var}(z_1,\dots,z_n)\)</li>
+</ul></li>
+<li class="fragment">Our residuals \(\mathbf r=(-0.5,\,1,\,-0.5)^\top\): \(\bar r=0\), &ensp;\(\tfrac13(0.25+1+0.25)=\tfrac12=\mathbb V[R]\). The same number.</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.92em;">
+<tr><th></th><th>empirical variance (Def. 6.9)</th><th>variance of a random variable (Def. 6.7)</th></tr>
+<tr><td>input</td><td>a list of numbers we observed</td><td>a table of values and probabilities</td></tr>
+<tr><td>what is random</td><td>nothing: the list is fixed</td><td>which value comes out</td></tr>
+<tr><td>formula</td><td>\(\frac1n\sum_i(z_i-\bar z)^2\)</td><td>\(\sum_r(r-\mu)^2\mathbb P(R=r)\)</td></tr>
+<tr><td>they agree when</td><td colspan="2" style="text-align:center;">we pick one of the \(n\) data points at random, each with probability \(\tfrac1n\)</td></tr>
+</table>
+<aside class="notes">"Unit 3's speaker notes promised exactly this: 'what is deferred is only the probabilistic version, Definition 6.7 on page 190.' (They said L22; after the L23/L24 swap it is this lecture.)" "MML divides by N, as we do; a calculator's sample-variance button divides by N - 1 (MML p.192 margin). Mention only if asked."</aside>
+</section>
+
+<!-- L23-05: MSE = E[R^2] -->
+<section>
+<h4>MSE is an expected squared error</h4>
+<ul>
+<li>L04: \(\;\mathrm{MSE}=\frac1n\sum_{i=1}^n(y_i-\hat y_i)^2=\frac1n\sum_{i=1}^n r_i^2\), the average squared residual.</li>
+<li class="fragment">Pick a student at random: residual \(r_i\) with probability \(\tfrac1n\). So \(\;\frac1n\sum_i r_i^2=\sum_i r_i^2\cdot\tfrac1n=\mathbb E[R^2]\).</li>
+</ul>
+<div class="mathbox fragment">
+<strong>MSE as an expectation.</strong> For a model with residuals \(r_1,\dots,r_n\) and \(R\) the residual of a randomly chosen data point,
+\[\mathrm{MSE}=\mathbb E\big[R^2\big]:\ \text{the expected squared error.}\]
+</div>
+<ul>
+<li class="fragment">Best line: \(\mathrm{SSE}=0.25+1+0.25=1.5\), &ensp;\(\mathrm{MSE}=\mathrm{SSE}/3=\tfrac12=\mathbb E[R^2]\).</li>
+<li class="fragment">And \(\mathbb V[R]=\tfrac12\) too: here \(\mathbb V[R]=\mathbb E[(R-0)^2]=\mathbb E[R^2]\), because \(\mathbb E[R]=0\).</li>
+</ul>
+<div class="key-question fragment">Is \(\mathrm{MSE}\) always the variance of the residual? <strong>What changes when \(\mathbb E[R]\neq0\)?</strong></div>
+</section>
+
+<!-- L23-06: shifted line (compute first) -->
+<section>
+<h4>When \(\mathbb E[R]\neq0\): move the best line up by \(0.5\)</h4>
+<p>A separate line on our data: \(\hat y=2+0.5t\). Predictions \((2,\,2.5,\,3)^\top\), residuals \((-1,\,0.5,\,-1)^\top\): each best-line residual minus \(0.5\).</p>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.92em;">
+<tr><th></th><th>best, \(\hat y=1.5+0.5t\)</th><th>shifted, \(\hat y=2+0.5t\)</th></tr>
+<tr><td>values of \(R\) (probability)</td><td>\(-0.5\ \big(\tfrac23\big)\), &ensp;\(1\ \big(\tfrac13\big)\)</td><td>\(-1\ \big(\tfrac23\big)\), &ensp;\(0.5\ \big(\tfrac13\big)\)</td></tr>
+<tr><td>\(\mu=\mathbb E[R]\)</td><td>\(0\)</td><td>\(-\tfrac23+\tfrac16=-\tfrac12\)</td></tr>
+<tr><td>\(\mathbb V[R]=\mathbb E[(R-\mu)^2]\)</td><td>\(\tfrac12\)</td><td>\(\tfrac23\cdot\tfrac14+\tfrac13\cdot1=\tfrac12\)</td></tr>
+<tr><td>\(\big(\mathbb E[R]\big)^2\)</td><td>\(0\)</td><td>\(\tfrac14\)</td></tr>
+<tr><td>\(\mathrm{MSE}=\mathrm{SSE}/3\)</td><td>\(1.5/3=\tfrac12\)</td><td>\(2.25/3=\tfrac34\)</td></tr>
+</table>
+<ul>
+<li class="fragment">Shifted line: \(\mathrm{MSE}=\tfrac34=\tfrac12+\tfrac14=\mathbb V[R]+(\mathbb E[R])^2\). &ensp;Best line: \(\tfrac12=\tfrac12+0\).</li>
+<li class="fragment">\(\mathbb V[R]\) did not change: every residual moved by the same \(-0.5\), so the spread around the mean is the same.</li>
+<li class="fragment">The shift shows up only in \((\mathbb E[R])^2\): a <strong>systematic</strong> error, the same for everyone.</li>
+</ul>
+<div class="key-question fragment">Does \(\mathrm{MSE}=\mathbb V[R]+(\mathbb E[R])^2\) hold for <strong>every</strong> line, and every random variable \(R\)?</div>
+<aside class="notes">"SSE of the shifted line: 1 + 0.25 + 1 = 2.25." Order changed 2026-11-17: this slide now comes before the raw-score theorem, so students see MSE = V + (mean)^2 on numbers before it is proved.</aside>
+</section>
+
+<!-- L23-07: raw-score formula -->
+<section>
+<h4>The variance from \(\mathbb E[R^2]\) and \(\mathbb E[R]\) <span class="tier-m">[MASTER]</span></h4>
+<div class="mathbox">
+<strong>Theorem</strong> (MML eq. (6.44), p.193, the raw-score formula). For a random variable \(R\) with \(\mu=\mathbb E[R]\):
+\[\mathbb V[R]=\mathbb E\big[R^2\big]-\big(\mathbb E[R]\big)^2,\qquad\text{equivalently}\qquad \mathbb E\big[R^2\big]=\mathbb V[R]+\big(\mathbb E[R]\big)^2 .\]
+</div>
+<ul>
+<li class="fragment"><strong>Assume:</strong> \(R\) is a random variable with mean \(\mu=\mathbb E[R]\).</li>
+<li class="fragment"><strong>To prove:</strong> \(\mathbb E[(R-\mu)^2]=\mathbb E[R^2]-\mu^2\).</li>
+<li class="fragment"><strong>Method:</strong> expand the square; use linearity of expectation (L21): constants come out, \(\mathbb E[\text{constant}]=\text{constant}\).</li>
+<li class="fragment">Step 1. \((R-\mu)^2=R^2-2\mu R+\mu^2\) &ensp;(algebra)</li>
+<li class="fragment">Step 2. \(\mathbb E[(R-\mu)^2]=\mathbb E[R^2]-2\mu\,\mathbb E[R]+\mu^2\) &ensp;(linearity)</li>
+<li class="fragment">Step 3. \(\qquad\qquad\ \ =\mathbb E[R^2]-2\mu^2+\mu^2=\mathbb E[R^2]-\mu^2\) &ensp;(\(\mathbb E[R]=\mu\))</li>
+</ul>
+<ul>
+<li class="fragment">With \(\mathrm{MSE}=\mathbb E[R^2]\): &ensp;<span style="color:rgb(30,90,160)"><strong>\(\mathrm{MSE}=\mathbb V[R]+\big(\mathbb E[R]\big)^2\)</strong></span>, the spread of the errors plus the squared mean error.</li>
+<li class="fragment">Every least-squares line with an intercept has \(\mathbb E[R]=0\) (L12: \(X^\top\mathbf r=\mathbf 0\), first row \(\sum_i r_i=0\)), so its \(\mathrm{MSE}=\mathbb V[R]\) exactly.</li>
+</ul>
+<aside class="notes">"MML p.193 mentions that the raw-score form is used for the bias-variance decomposition; this is the simplest case of it: MSE = variance + (mean error)^2. Do not name it unless asked."</aside>
+</section>
+
+<!-- L23-08: V[aR+b] -->
+<section>
+<h4>Shifting and rescaling a random variable <span class="tier-m">[MASTER]</span></h4>
+<p>Best-line residual \(R\): values \(-0.5,\ 1\) (probabilities \(\tfrac23,\ \tfrac13\)), \(\mathbb E[R]=0\), \(\mathbb V[R]=\tfrac12\). Two changes \(aR+b\):</p>
+<table style="width:auto; margin:0.3em auto; font-size:0.92em;">
+<tr><th>change</th><th>values</th><th>\(a,\ b\)</th><th>variance (definition)</th><th>standard deviation</th></tr>
+<tr><td>shift: \(R-0.5\)</td><td>\(-1,\ 0.5\)</td><td>\(1,\ -0.5\)</td><td>\(\tfrac12\) &ensp;(unchanged)</td><td>\(\approx0.71\) points</td></tr>
+<tr><td>rescale: \(10R\), in tenths</td><td>\(-5,\ 10\)</td><td>\(10,\ 0\)</td><td>\(\tfrac23\cdot25+\tfrac13\cdot100=50=10^2\cdot\tfrac12\)</td><td>\(\sqrt{50}\approx7.07\) tenths</td></tr>
+</table>
+<div class="mathbox fragment">
+<strong>Theorem</strong> (MML eqs. (6.50)&ndash;(6.51), p.194, for one number). For a random variable \(R\) and numbers \(a,b\):
+\[\mathbb E[aR+b]=a\,\mathbb E[R]+b,\qquad \mathbb V[aR+b]=a^2\,\mathbb V[R],\qquad \sigma(aR+b)=|a|\,\sigma(R).\]
+</div>
+<ul>
+<li class="fragment"><strong>Assume:</strong> \(\mu=\mathbb E[R]\); \(a,b\) numbers. &ensp;<strong>To prove:</strong> \(\mathbb V[aR+b]=a^2\mathbb V[R]\). &ensp;<strong>Method:</strong> definition of \(\mathbb V\); linearity.</li>
+<li class="fragment">Step 1. \(\mathbb E[aR+b]=a\mu+b\) &ensp;(linearity, L21)</li>
+<li class="fragment">Step 2. \((aR+b)-(a\mu+b)=a(R-\mu)\): &ensp;\(b\) cancels</li>
+<li class="fragment">Step 3. \(\mathbb V[aR+b]=\mathbb E\big[a^2(R-\mu)^2\big]=a^2\,\mathbb E\big[(R-\mu)^2\big]=a^2\,\mathbb V[R]\); &ensp;take \(\sqrt{\ }\) for \(\sigma\).</li>
+</ul>
+<aside class="notes">"We use this theorem twice more: at the end of today (divide the attention scores by sqrt(d_k), a = 1/sqrt(d_k)) and in L24 (mu + sigma Z)."</aside>
+</section>
+
+<!-- ─────────────── Part 2: covariance ─────────────── -->
+
+<!-- L23-09: two numbers per student -->
+<section>
+<h4>Two numbers per student: do hours and points go up together?</h4>
+<img src="../images/unit06/u6-L23-fig03-covariance-quadrants.png" alt="The three students as points (hours, points) = (0,1), (1,3), (2,2), with dashed lines at the mean hours 1 and mean points 2. Quadrants where both are above or both below the mean are tinted blue and marked plus; the other two are tinted orange and marked minus. Labels: (-1)(-1) = 1, (0)(1) = 0, (1)(0) = 0." style="float:right; max-height:340px; max-width:40%; margin:0 0 0.5em 1em; border-radius:6px;">
+<p>Pick a student at random: hours \(T\) and points \(Y\), two random variables.</p>
+<table style="width:auto; margin:0.3em 0; font-size:0.92em;">
+<tr><th>student</th><th>\(T\)</th><th>\(Y\)</th><th>\(T-\mathbb E[T]\)</th><th>\(Y-\mathbb E[Y]\)</th><th>product</th></tr>
+<tr><td>1</td><td>\(0\)</td><td>\(1\)</td><td>\(-1\)</td><td>\(-1\)</td><td>\(1\)</td></tr>
+<tr><td>2</td><td>\(1\)</td><td>\(3\)</td><td>\(0\)</td><td>\(1\)</td><td>\(0\)</td></tr>
+<tr><td>3</td><td>\(2\)</td><td>\(2\)</td><td>\(1\)</td><td>\(0\)</td><td>\(0\)</td></tr>
+</table>
+<ul>
+<li>\(\mathbb E[T]=1\), \(\mathbb E[Y]=2\); &ensp;\(\mathbb V[T]=\tfrac13(1+0+1)=\tfrac23\), \(\mathbb V[Y]=\tfrac13(1+1+0)=\tfrac23\). Each describes one variable <strong>alone</strong>.</li>
+<li class="fragment">The product \((T-\mathbb E[T])(Y-\mathbb E[Y])\) is <strong>positive</strong> when both are above, or both below, their means; <strong>negative</strong> when one is above and the other below.</li>
+<li class="fragment">Its expected value: \(\tfrac13(1+0+0)=\tfrac13&gt;0\). On average, more hours come with more points.</li>
+</ul>
+</section>
+
+<!-- L23-10: definition of covariance -->
+<section>
+<h4>Covariance <span class="tier-m">[MASTER]</span></h4>
+<div class="mathbox">
+<strong>Definition</strong> (MML Def. 6.5, eqs. (6.35)&ndash;(6.36), p.190). The <strong>covariance</strong> of two random variables \(U\) and \(W\) is
+\[\mathrm{Cov}[U,W]=\mathbb E\Big[\big(U-\mathbb E[U]\big)\big(W-\mathbb E[W]\big)\Big]=\mathbb E[UW]-\mathbb E[U]\,\mathbb E[W].\]
+</div>
+<ul>
+<li class="fragment">Second form: expand the product and use linearity, as for \(\mathbb V[R]=\mathbb E[R^2]-(\mathbb E[R])^2\).</li>
+<li class="fragment">\(\mathrm{Cov}[U,U]=\mathbb V[U]\): the variance is the covariance of a variable with itself (MML p.190).</li>
+<li class="fragment">Hours \(T\), points \(Y\), \(\mathbb E[T]=1\), \(\mathbb E[Y]=2\). First form: \(\mathbb E[(T-1)(Y-2)]=\tfrac13\big((-1)(-1)+(0)(1)+(1)(0)\big)=\tfrac13\).</li>
+<li class="fragment">Second form: \(\mathbb E[TY]=\tfrac13(0\cdot1+1\cdot3+2\cdot2)=\tfrac73\), &ensp;\(\mathrm{Cov}[T,Y]=\tfrac73-1\cdot2=\tfrac13\). Same number.</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.92em;">
+<tr><th>sign of \(\mathrm{Cov}[U,W]\)</th><th>meaning</th></tr>
+<tr><td>\(&gt;0\)</td><td>an above-average \(U\) tends to come with an above-average \(W\)</td></tr>
+<tr><td>\(&lt;0\)</td><td>an above-average \(U\) tends to come with a below-average \(W\)</td></tr>
+<tr><td>\(=0\)</td><td>no straight-line trend between them</td></tr>
+</table>
+<aside class="notes">"MML Def. 6.8, p.191, divides by both standard deviations to get the correlation, a number in [-1, 1]. Not needed today; mention if asked." "Our T and Y: correlation (1/3)/(2/3) = 1/2."</aside>
+</section>
+
+<!-- L23-11: Cov[T,R] -->
+<section>
+<h4>Worked example: is a line&rsquo;s residual related to the hours?</h4>
+<p>Hours \(T\in\{0,1,2\}\), \(\mathbb E[T]=1\). Residual \(R\) of the same random student. Both lines have \(\mathbb E[R]=0\), so \(\mathrm{Cov}[T,R]=\mathbb E[TR]-1\cdot0=\mathbb E[TR]\).</p>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.92em;">
+<tr><th>line</th><th>residuals \(\mathbf r\)</th><th>\(\mathbb E[TR]=\tfrac13\sum_i t_ir_i\)</th><th>\(\mathrm{Cov}[T,R]\)</th></tr>
+<tr><td>best, \(\hat y=1.5+0.5t\)</td><td>\((-0.5,\,1,\,-0.5)^\top\)</td><td>\(\tfrac13(0+1-1)=0\)</td><td>\(0\)</td></tr>
+<tr><td>\(\hat y=3-t\)</td><td>\((-2,\,1,\,1)^\top\)</td><td>\(\tfrac13(0+1+2)=1\)</td><td>\(1\)</td></tr>
+</table>
+<ul>
+<li class="fragment">\(\hat y=3-t\): \(\mathrm{Cov}[T,R]=1&gt;0\). Students with more hours have larger residuals: the line <strong>missed the upward trend</strong>.</li>
+<li class="fragment">Best line: \(\mathrm{Cov}[T,R]=0\). Not luck. L12: \(X^\top\mathbf r=\mathbf 0\) with \(X=[\,\mathbf 1\ \ \mathbf t\,]\):
+<ul>
+<li>row 1: \(\mathbf 1^\top\mathbf r=\sum_i r_i=0\) &ensp;\(\Rightarrow\ \mathbb E[R]=0\)</li>
+<li>row 2: \(\mathbf t^\top\mathbf r=\sum_i t_ir_i=0\) &ensp;\(\Rightarrow\ \mathbb E[TR]=0\ \Rightarrow\ \mathrm{Cov}[T,R]=0\)</li>
+</ul></li>
+<li class="fragment">In words: the least-squares line leaves <strong>no straight-line trend in hours</strong> in its residuals.</li>
+</ul>
+</section>
+
+<!-- L23-12: covariance matrix, Unit 3's S -->
+<section>
+<h4>The covariance matrix; Unit 3&rsquo;s \(S\) is one <span class="tier-m">[MASTER]</span></h4>
+<p>\(D\) features: for <strong>every pair</strong>, do the two move together? One matrix holds the answers.</p>
+<div class="mathbox">
+<strong>Definition</strong> (MML Def. 6.7, eq. (6.38c), p.190). For a random vector \(\mathbf U=(U_1,\dots,U_D)^\top\), the <strong>covariance matrix</strong> \(\mathbb V[\mathbf U]\) is the \(D\times D\) matrix whose entry \((i,j)\) is \(\mathrm{Cov}[U_i,U_j]\).
+</div>
+<ul>
+<li class="fragment">Diagonal: \(\mathrm{Cov}[U_i,U_i]=\mathbb V[U_i]\). Symmetric: \(\mathrm{Cov}[U_i,U_j]=\mathrm{Cov}[U_j,U_i]\).</li>
+<li class="fragment">Hours and points: \(\;\mathbb V\!\left[\begin{bmatrix}T\\Y\end{bmatrix}\right]=\begin{bmatrix}\mathbb V[T]&amp;\mathrm{Cov}[T,Y]\\\mathrm{Cov}[Y,T]&amp;\mathbb V[Y]\end{bmatrix}=\begin{bmatrix}\tfrac23&amp;\tfrac13\\[2pt]\tfrac13&amp;\tfrac23\end{bmatrix}\).</li>
+<li class="fragment"><span class="tier-u">[UNDERSTAND]</span> Unit 3: four students, two centred quiz scores \((3,1)^\top,(1,3)^\top,(-1,-3)^\top,(-3,-1)^\top\); &ensp;\(S=\tfrac14X^\top X=\begin{bmatrix}5&amp;3\\3&amp;5\end{bmatrix}\) (MML Def. 6.9, p.192).
+<ul>
+<li>Take a uniformly selected observation from this finite dataset (\(\tfrac14\) each); its scores \(G_1,G_2\) have mean \(0\).</li>
+<li>\(\mathbb V[G_1]=\tfrac14(9+1+1+9)=5=\mathbb V[G_2]\), &ensp;\(\mathrm{Cov}[G_1,G_2]=\tfrac14(3+3+3+3)=3\). &ensp;So \(\mathbb V\big[(G_1,G_2)^\top\big]=S\).</li>
+<li>\(S\) describes <strong>these four students</strong>, not some larger population.</li>
+</ul></li>
+</ul>
+<aside class="notes">"MML also calls this matrix Sigma (p.192) and notes it is symmetric and positive semidefinite (p.190). For D = 1 it is the 1-by-1 matrix V[U]: the definition we started with." "Same principle as the variance earlier: an empirical statistic of n data points equals the random-variable statistic when each point has probability 1/n." Cut 2026-11-12 (ChatGPT review): the covariance matrix and Unit 3's S were two slides; now one, and the Unit 3 Theorem 1 link moved here. "Unit 3, Theorem 1, 'variance along a unit u = u^T S u', reads now: V[u1 G1 + u2 G2] = u^T S u (MML eq. (6.51), p.194). Example: u = (1,1)^T / sqrt 2: u^T S u = (5+3+3+5)/2 = 8, Unit 3's largest eigenvalue. Check 8 directly: the four projections are (4,4,-4,-4)/sqrt 2, each squared is 8, average 8."</aside>
+</section>
+
+<!-- ─────────────── Part 3: why attention divides by sqrt(d_k) ─────────────── -->
+
+<!-- L23-13: the problem: large scores -->
+<section>
+<h4>Attention scores are dot products; large scores make softmax look at one key</h4>
+<img src="../images/unit06/u6-L23-fig06-softmax-weights.png" alt="Two bar charts of softmax weights over three keys. Left, scores (8, 0, -8): weights 0.99966, 0.00034, about 0; output about 10.003. Right, scores (1, 0, -1): weights 0.67, 0.24, 0.09; output about 14.25." style="float:right; max-height:200px; max-width:40%; margin:0 0 0.5em 1em; border-radius:6px;">
+<ul>
+<li>The project: \(\;\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\left(\dfrac{QK^\top}{\sqrt{d_k}}\right)V\) (Vaswani et al. 2017). Today: why the \(\sqrt{d_k}\)?</li>
+<li class="fragment">One score: a row \(\mathbf q\) of \(Q\) times a row \(\mathbf k\) of \(K\) (L01):<br>\(\mathbf q^\top\mathbf k=q_1k_1+q_2k_2+\cdots+q_dk_d\), &ensp;\(d=d_k\). Vaswani et al. (&sect;3.2.2) use \(d_k=64\).</li>
+<li class="fragment">Softmax (L21): \(\;p_j=\dfrac{e^{s_j}}{\sum_k e^{s_k}}\); &ensp;output \(=\sum_j p_jv_j\).</li>
+<li class="fragment">A separate example: one query, three keys, values \(v_1,v_2,v_3=10,20,30\). Two sets of scores <strong>we choose</strong>:</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.9em; clear:both;">
+<tr><th>scores \(\mathbf s\)</th><th>weights \(p_1,\ p_2,\ p_3\)</th><th>output \(\sum_jp_jv_j\)</th></tr>
+<tr><td>large: \((8,0,-8)^\top\)</td><td>\(\approx0.99966,\ 0.00034,\ 0.0000001\)</td><td>\(\approx10.003\)</td></tr>
+<tr><td>small: \((1,0,-1)^\top\)</td><td>\(\approx0.67,\ 0.24,\ 0.09\)</td><td>\(\approx14.25\)</td></tr>
+</table>
+<ul>
+<li class="fragment">Large: weight \(\approx1\) on key 1, output \(\approx v_1=10\): <strong>one key only</strong>.</li>
+<li class="fragment">Small: all three values count; key 1 (largest score) still gets the most weight.</li>
+</ul>
+<div class="key-question fragment">A score is a sum of \(d\) products. <span style="color:rgb(30,90,160)"><strong>As we add more terms, does the typical size of the score grow?</strong></span></div>
+<aside class="notes">Cut 2026-11-12 (ChatGPT review): the column e^{s_1}, e^{s_2}, e^{s_3} of the table: e^8 is about 2981, 1, e^-8 is about 0.000335; e is about 2.718, 1, 1/e is about 0.368. "Denominators: e^8 + 1 + e^-8 is about 2982.0; e + 1 + 1/e is about 4.086." This slide used to come after the sqrt(d) derivation; the review moved it first, so students see the problem before the tools. "L21 notes had the same effect with (10,0,0): weights about (0.9999, 0.00005, 0.00005), against (1,0,0): (0.58, 0.21, 0.21)."</aside>
+</section>
+
+<!-- L23-14: a dot product is a sum -->
+<section>
+<h4>Does a score grow with \(d\)? A dot product is a sum of \(d\) products</h4>
+<img src="../images/unit06/u6-L23-fig04-scores-grow.png" alt="Three stem plots of the distribution of the score q^T k when every entry of q and k is an independent fair plus-or-minus-one coin, all on the same axis from -30 to 30. d = 4: values from -4 to 4, plus-or-minus sigma = 2. d = 16: plus-or-minus sigma = 4. d = 64: plus-or-minus sigma = 8. The spread grows with d." style="float:right; max-height:330px; max-width:40%; margin:0 0 0.5em 1em; border-radius:6px;">
+<p>The score \(\mathbf q^\top\mathbf k=q_1k_1+q_2k_2+\cdots+q_dk_d\). <strong>As we add more terms, does its typical size grow?</strong></p>
+<ul>
+<li>A toy model: every entry \(q_i,k_i\) is a fair coin worth \(+1\) or \(-1\) (probability \(\tfrac12\) each), all \(2d\) independent (L22).</li>
+<li class="fragment">One product \(q_ik_i\): \(+1\) when the two coins agree (both \(+1\) or both \(-1\): \(\tfrac14+\tfrac14=\tfrac12\)), else \(-1\) (also \(\tfrac12\)).</li>
+<li class="fragment">So \(q_ik_i\) has mean \(0\) and \(\mathbb V=\tfrac12(1)^2+\tfrac12(-1)^2=1\).</li>
+<li class="fragment">\(d=2\): the score \(q_1k_1+q_2k_2\) is a sum of two such terms.</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.3em 0; font-size:0.92em;">
+<tr><th>score \(q_1k_1+q_2k_2\)</th><td>\(-2\)</td><td>\(0\)</td><td>\(2\)</td></tr>
+<tr><th>when</th><td>both products \(-1\)</td><td>one \(+1\), one \(-1\)</td><td>both \(+1\)</td></tr>
+<tr><th>probability</th><td>\(\tfrac12\cdot\tfrac12=\tfrac14\)</td><td>\(1-\tfrac14-\tfrac14=\tfrac12\)</td><td>\(\tfrac12\cdot\tfrac12=\tfrac14\)</td></tr>
+</table>
+<ul>
+<li class="fragment">Mean \(0\), so \(\mathbb V=\tfrac14\cdot4+\tfrac12\cdot0+\tfrac14\cdot4=2\): two terms of variance \(1\) give variance \(2\).</li>
+<li class="fragment">Right: \(d=4,16,64\), computed exactly. The spread grows: \(\sigma=2,\,4,\,8\), that is \(\sqrt d\).</li>
+</ul>
+<div class="key-question fragment" style="clear:both;">Do the variances of independent terms always add? First: <strong>the variance of a sum of two random variables</strong>.</div>
+<aside class="notes">"Notation: here the entries q_i, k_i are random variables. We keep the project's lowercase letters; capital Q and K are the matrices." "The coins are a model we assume, not values picked from a list of data: unlike R, nobody chose a student here. The theorem slide says what the model does and does not claim." "d = 2 table: -2 needs both products -1 (1/2 times 1/2), +2 both +1, 0 the other two cases." Cut 2026-11-12 (ChatGPT review): the separate slide 'two fair +-1 coins C1, C2' is now this d = 2 score.</aside>
+</section>
+
+<!-- L23-15: variance of a sum -->
+<section>
+<h4>The variance of a sum of two random variables <span class="tier-m">[MASTER]</span></h4>
+<ul>
+<li>Compute first on our data: \(T+Y\) (hours plus points) takes the values \(1,\,4,\,4\); mean \(3\); &ensp;\(\mathbb V[T+Y]=\tfrac13(4+1+1)=2\).</li>
+<li class="fragment">But \(\mathbb V[T]+\mathbb V[Y]=\tfrac23+\tfrac23=\tfrac43\neq2\). The missing \(\tfrac23\) is \(2\,\mathrm{Cov}[T,Y]=2\cdot\tfrac13\).</li>
+</ul>
+<div class="mathbox fragment">
+<strong>Theorem</strong> (MML eq. (6.48), p.193). For random variables \(U\) and \(W\):
+\[\mathbb V[U+W]=\mathbb V[U]+\mathbb V[W]+2\,\mathrm{Cov}[U,W].\]
+</div>
+<ul>
+<li class="fragment"><strong>Assume:</strong> \(\mu=\mathbb E[U]\), \(\nu=\mathbb E[W]\). &ensp;<strong>To prove:</strong> the formula above. &ensp;<strong>Method:</strong> the definitions of \(\mathbb V\) and \(\mathrm{Cov}\), and linearity.</li>
+<li class="fragment">Step 1. \((U+W)-(\mu+\nu)=(U-\mu)+(W-\nu)\)</li>
+<li class="fragment">Step 2. Square: \((U-\mu)^2+(W-\nu)^2+2(U-\mu)(W-\nu)\)</li>
+<li class="fragment">Step 3. Take \(\mathbb E\) term by term (linearity): \(\mathbb V[U]+\mathbb V[W]+2\,\mathrm{Cov}[U,W]\).</li>
+</ul>
+<ul>
+<li class="fragment">Variances simply add <strong>exactly when \(\mathrm{Cov}[U,W]=0\)</strong>.</li>
+<li class="fragment">They did for the coin model, \(d=2\): \(\mathbb V[q_1k_1+q_2k_2]=2=1+1\). <strong>When is \(\mathrm{Cov}=0\)?</strong></li>
+</ul>
+</section>
+
+<!-- L23-16: independence -> E[UW] = E[U]E[W] -->
+<section>
+<h4>Independent random variables have covariance \(0\) <span class="tier-m">[MASTER]</span></h4>
+<p>Independence (L22; MML Def. 6.10, p.194): discrete random variables \(U,W\) (like all of ours) are <strong>independent</strong> when \(\mathbb P(U=u,\,W=w)=\mathbb P(U=u)\,\mathbb P(W=w)\) for every pair of values \(u,w\).</p>
+<div class="mathbox">
+<strong>Theorem.</strong> If \(U\) and \(W\) are independent, then \(\mathbb E[UW]=\mathbb E[U]\,\mathbb E[W]\). Hence \(\mathrm{Cov}[U,W]=0\) and \(\;\mathbb V[U+W]=\mathbb V[U]+\mathbb V[W]\) (these two: MML &sect;6.4.5, p.194).<br>
+For independent \(U_1,\dots,U_d\): &ensp;\(\mathbb V[U_1+\cdots+U_d]=\mathbb V[U_1]+\cdots+\mathbb V[U_d]\).
+</div>
+<ul>
+<li class="fragment"><strong>Assume:</strong> \(U,W\) independent, with finitely many values. &ensp;<strong>To prove:</strong> \(\mathbb E[UW]=\mathbb E[U]\,\mathbb E[W]\). &ensp;<strong>Method:</strong> write \(\mathbb E[UW]\) as a double sum and factor it.</li>
+<li class="fragment">Step 1. \(\mathbb E[UW]=\sum_u\sum_w uw\,\mathbb P(U=u,\,W=w)\) &ensp;(MML Def. 6.3 with \(g(u,w)=uw\))</li>
+<li class="fragment">Step 2. \(\qquad\quad\ \ =\sum_u\sum_w uw\,\mathbb P(U=u)\,\mathbb P(W=w)\) &ensp;(independence)</li>
+<li class="fragment">Step 3. \(\qquad\quad\ \ =\Big(\sum_u u\,\mathbb P(U=u)\Big)\Big(\sum_w w\,\mathbb P(W=w)\Big)=\mathbb E[U]\,\mathbb E[W]\)</li>
+<li class="fragment">So \(\mathrm{Cov}[U,W]=\mathbb E[UW]-\mathbb E[U]\,\mathbb E[W]=0\). For \(d\) terms: add one term at a time.</li>
+<li class="fragment">The same three steps with \(u^2,w^2\) in place of \(u,w\): \(\;\mathbb E[U^2W^2]=\mathbb E[U^2]\,\mathbb E[W^2]\).</li>
+</ul>
+<aside class="notes">"Many terms: the sum of the first d-1 is independent of the d-th, so the two-variable theorem applies at every step." Cut 2026-11-12 (ChatGPT review), say only if asked: the converse is false. Cov = 0 does not mean independent (MML Example 6.5, p.194). Our best line: Cov[T,R] = 0, yet the hours T tell us R exactly (T = 1 gives R = 1). "Covariance only sees straight-line trends (MML p.194: 'covariance measures only linear dependence')."</aside>
+</section>
+
+<!-- L23-17: V[q^T k] = d -->
+<section>
+<h4>The variance of a dot product grows with \(d\) <span class="tier-m">[MASTER]</span></h4>
+<div class="mathbox">
+<strong>Theorem</strong> (Vaswani et al. 2017, &sect;3.2.1, footnote 4). If \(q_1,\dots,q_d,k_1,\dots,k_d\) are independent, each with mean \(0\) and variance \(1\), then
+\[\mathbb E[\mathbf q^\top\mathbf k]=0,\qquad \mathbb V[\mathbf q^\top\mathbf k]=d,\qquad \sigma(\mathbf q^\top\mathbf k)=\sqrt d .\]
+</div>
+<p style="margin:0.2em 0;">A toy model that explains the scaling: real learned query/key entries are <strong>not</strong> independent fair coins.</p>
+<ul>
+<li class="fragment"><strong>Assume:</strong> the \(2d\) entries are independent, mean \(0\), variance \(1\). &ensp;<strong>To prove:</strong> \(\mathbb V[\mathbf q^\top\mathbf k]=d\). &ensp;<strong>Method:</strong> \(\mathbb V\) of one term \(q_ik_i\), then add.</li>
+<li class="fragment">Step 1. \(\mathbb E[q_ik_i]=\mathbb E[q_i]\,\mathbb E[k_i]=0\) &ensp;(independent)</li>
+<li class="fragment">Step 2. \(\mathbb E[q_i^2]=\mathbb V[q_i]+(\mathbb E[q_i])^2=1+0=1\); same for \(k_i\) &ensp;(\(\mathbb E[R^2]=\mathbb V[R]+(\mathbb E[R])^2\))</li>
+<li class="fragment">Step 3. \(\mathbb V[q_ik_i]=\mathbb E[q_i^2k_i^2]-(\mathbb E[q_ik_i])^2=\mathbb E[q_i^2]\,\mathbb E[k_i^2]-0=1\) &ensp;(independent)</li>
+<li class="fragment">Step 4. The terms \(q_1k_1,\dots,q_dk_d\) use different entries, so they are independent: \(\mathbb V[\mathbf q^\top\mathbf k]=1+1+\cdots+1=d\).</li>
+<li class="fragment">Step 5. \(\sigma=\sqrt d\). &ensp;Check, \(\pm1\) coins, \(d=2\): score \(-2,0,2\) with \(\tfrac14,\tfrac12,\tfrac14\), \(\mathbb V=2\) ✓</li>
+</ul>
+<aside class="notes">"Why the toy model is still useful: at the start of training the weights are random, and there the entries are roughly like this; that is where the scaling matters most. It is an intuition for the choice of sqrt(d_k), not an exact theorem about trained networks."</aside>
+</section>
+
+<!-- L23-18: divide by sqrt(d_k) -->
+<section>
+<h4>Divide by \(\sqrt{d_k}\): typical size \(1\) for every \(d_k\) <span class="tier-m">[MASTER]</span></h4>
+<img src="../images/unit06/u6-L23-fig05-scores-scaled.png" alt="The same three score distributions as before, d = 4, 16, 64, each divided by the square root of d. All three now have plus-or-minus sigma = 1 on an axis from -3.75 to 3.75." style="float:right; max-height:300px; max-width:40%; margin:0 0 0.5em 1em; border-radius:6px;">
+<ul>
+<li>Rescaling (\(\mathbb V[aR]=a^2\,\mathbb V[R]\)) with \(a=\dfrac1{\sqrt{d_k}}\) and \(\mathbb V[\mathbf q^\top\mathbf k]=d_k\):
+\[\mathbb V\!\left[\frac{\mathbf q^\top\mathbf k}{\sqrt{d_k}}\right]=\frac1{d_k}\cdot d_k=1 .\]</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.3em 0; font-size:0.92em;">
+<tr><th>\(d_k\)</th><th>\(\sigma(\mathbf q^\top\mathbf k)=\sqrt{d_k}\)</th><th>\(\sigma\big(\mathbf q^\top\mathbf k/\sqrt{d_k}\big)\)</th></tr>
+<tr><td>\(2\) (the project)</td><td>\(\sqrt2\approx1.41\)</td><td>\(1\)</td></tr>
+<tr><td>\(16\)</td><td>\(4\)</td><td>\(1\)</td></tr>
+<tr><td>\(64\)</td><td>\(8\)</td><td>\(1\)</td></tr>
+</table>
+<ul>
+<li class="fragment">\(d_k=64\): a typical score is about \(\pm8\) (one \(\sigma\)), the size of the large scores \((8,0,-8)^\top\) that put weight \(\approx1\) on one key.</li>
+<li class="fragment">Divided by \(\sqrt{64}=8\): a typical score is about \(\pm1\), whatever \(d_k\) is.</li>
+</ul>
+<aside class="notes">"Right: the same three distributions as two slides ago (d = 4, 16, 64), each divided by sqrt(d). All have sigma = 1." "Weights from softmax p_j = e^{s_j} / sum_k e^{s_k}, values v = (10, 20, 30)^T: outputs about 10.003 unscaled and 14.25 scaled." Cut 2026-11-12 (ChatGPT review): the column V[q^T k] (2, 16, 64) of the table; it equals d_k.</aside>
+</section>
+
+<!-- L23-19: back to the project; why not d_k -->
+<section>
+<h4>Back to the project: why \(\div\sqrt{d_k}\), and not \(\div d_k\)?</h4>
+<div class="applied">
+<strong>Final project</strong> (due Mon Dec 7): \(\;\mathrm{softmax}\!\left(QK^\top/\sqrt{d_k}\right)V\). Part B uses \(d_k=2\): divide every score by \(\sqrt2\approx1.414\).
+</div>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.92em;">
+<tr><th>divide the scores \((8,0,-8)^\top\) by</th><th>scores</th><th>\(\sigma\), \(d_k=64\)</th><th>softmax weights</th><th>output, values \(10,20,30\)</th></tr>
+<tr><td>\(1\) (no scaling)</td><td>\((8,0,-8)^\top\)</td><td>\(8\)</td><td>\(\approx(1,\ 0,\ 0)^\top\)</td><td>\(\approx10.003\)</td></tr>
+<tr><td>\(\sqrt{64}=8\)</td><td>\((1,0,-1)^\top\)</td><td>\(1\)</td><td>\(\approx(0.67,\ 0.24,\ 0.09)^\top\)</td><td>\(\approx14.25\)</td></tr>
+<tr><td>\(64\)</td><td>\((0.125,0,-0.125)^\top\)</td><td>\(\tfrac18\)</td><td>\(\approx(0.38,\ 0.33,\ 0.29)^\top\)</td><td>\(\approx19.17\)</td></tr>
+</table>
+<ul>
+<li class="fragment">\(\div d_k\): \(\mathbb V\big[\mathbf q^\top\mathbf k/d_k\big]=\tfrac1{d_k^2}\cdot d_k=\tfrac1{d_k}\). Scores near \(0\), weights nearly equal: the query <strong>can hardly prefer</strong> any key.</li>
+<li class="fragment">\(\div\sqrt{d_k}\): \(\;\tfrac1{d_k}\cdot d_k=1\), variance \(1\) for every \(d_k\). It controls the typical size of the scores; it does <strong>not</strong> make attention uniform (key 1 still gets \(0.67\)).</li>
+<li class="fragment"><span class="tier-u">[UNDERSTAND]</span> Why is one key only a problem? \(Q\), \(K\) are learned by gradient descent (Unit 5). With weights near \(1\) and \(0\), the derivatives of the weights with respect to the scores are near \(0\), so the gradients that reach \(Q\) and \(K\) through the softmax are tiny and learning is slow (Vaswani et al., &sect;3.2.1: &ldquo;extremely small gradients&rdquo;).</li>
+</ul>
+<aside class="notes">"Weights for (0.125, 0, -0.125): e^0.125 = 1.133, 1, e^-0.125 = 0.882, sum 3.016." "If asked about the derivative: for softmax, dp_1/ds_1 = p_1(1 - p_1); at p_1 = 0.99966 that is about 0.00034, against 0.22 at p_1 = 0.67. Do not derive it in class." "Part A of the project asks for their own sentence per row." Cut 2026-11-12 (ChatGPT review): the old 'Back to the project' slide's box (what it does: keeps every score at variance 1 whatever d_k is; course concept: V[q^T k] = d_k and V[aR] = a^2 V[R]; why it matters: large scores, one key, training barely moves) and its toy-model bullet; the caveat now sits beside the theorem. Do not let students copy those three lines into Part A.</aside>
+</section>
+
+<!-- L23-20: Your turn (1 of 2) -->
+<section>
+<h4>Your turn (1 of 2): the flat line \(\hat y=2\)</h4>
+<div class="quickcheck"><strong>Your turn.</strong> Our data, \(\mathbf t=(0,1,2)^\top\) hours, \(\mathbf y=(1,3,2)^\top\) points, and a separate model: the flat line \(\hat y=2\) for every student. Pick a student at random; \(R\) is the residual.
+<ul style="list-style:none; padding-left:0.6em; margin-top:0.2em;">
+<li>(a) Find the residuals and the distribution table of \(R\).</li>
+<li>(b) Find \(\mathbb E[R]\), \(\mathbb V[R]\) and \(\sigma(R)\).</li>
+<li>(c) Check that \(\mathbb V[R]=\mathrm{MSE}=\mathrm{SSE}/3\). Is the flat line better or worse than the best line (\(\mathrm{MSE}=\tfrac12\))?</li>
+</ul></div>
+<ul>
+<li class="fragment">(a) \(\mathbf r=(1-2,\ 3-2,\ 2-2)^\top=(-1,\,1,\,0)^\top\). &ensp;\(R=-1,\ 0,\ 1\), each with probability \(\tfrac13\).</li>
+<li class="fragment">(b) \(\mathbb E[R]=\tfrac13(-1+0+1)=0\); &ensp;\(\mathbb V[R]=\tfrac13\big((-1)^2+0^2+1^2\big)=\tfrac23\); &ensp;\(\sigma(R)=\sqrt{2/3}\approx0.82\) points.</li>
+<li class="fragment">(c) \(\mathrm{SSE}=1+1+0=2\), \(\mathrm{MSE}=\tfrac23=\mathbb V[R]\) (because \(\mathbb E[R]=0\)). Worse: \(\tfrac23&gt;\tfrac12\).</li>
+</ul>
+</section>
+
+<!-- L23-21: Your turn (2 of 2) -->
+<section>
+<h4>Your turn (2 of 2): covariance, and attention with \(d_k=16\)</h4>
+<div class="quickcheck"><strong>Your turn.</strong>
+<ul style="list-style:none; padding-left:0.6em; margin-top:0.2em;">
+<li>(d) Same flat line \(\hat y=2\), residuals \(\mathbf r=(-1,1,0)^\top\). With hours \(T\) of the same random student (\(\mathbb E[T]=1\)), find \(\mathrm{Cov}[T,R]\). What does its sign say about the flat line?</li>
+<li>(e) Attention with \(d_k=16\): the entries of \(\mathbf q,\mathbf k\in\R^{16}\) are independent, each with mean \(0\) and variance \(1\). Find \(\mathbb V[\mathbf q^\top\mathbf k]\) and \(\sigma(\mathbf q^\top\mathbf k)\). What is \(\mathbb V\big[\mathbf q^\top\mathbf k/\sqrt{16}\big]\)?</li>
+</ul></div>
+<ul>
+<li class="fragment">(d) \(\mathbb E[TR]=\tfrac13\big(0\cdot(-1)+1\cdot1+2\cdot0\big)=\tfrac13\), &ensp;\(\mathrm{Cov}[T,R]=\tfrac13-1\cdot0=\tfrac13&gt;0\).</li>
+<li class="fragment" style="list-style:none;">More hours come with larger residuals: the flat line misses the upward trend. (The best line has \(\mathrm{Cov}[T,R]=0\).)</li>
+<li class="fragment">(e) \(\mathbb V[\mathbf q^\top\mathbf k]=16\) (sixteen independent terms, each of variance \(1\)); &ensp;\(\sigma=\sqrt{16}=4\).</li>
+<li class="fragment" style="list-style:none;">\(\mathbb V\big[\mathbf q^\top\mathbf k/4\big]=\tfrac1{16}\cdot16=1\).</li>
+</ul>
+</section>
+
+<!-- L23-22: takeaways 1 -->
+<section>
+<h4>L23 takeaways (1 of 2): variance and covariance</h4>
+<ul>
+<li class="fragment">Residuals that average to \(0\) say nothing about how large the errors are. The variance does: \(\mathbb V[R]=\mathbb E[(R-\mu)^2]=\mathbb E[R^2]-\mu^2\), &ensp;\(\sigma(R)=\sqrt{\mathbb V[R]}\) (MML p.190, p.193). <span class="tier-m">[MASTER]</span>
+<ul><li>Best line: \(\mathbb V[R]=\tfrac12\), \(\sigma\approx0.71\) points; &ensp;\(\hat y=3-t\): \(\mathbb V[R]=2\).</li></ul></li>
+<li class="fragment">\(\mathrm{MSE}=\mathbb E[R^2]=\mathbb V[R]+(\mathbb E[R])^2\). Best line: \(\mathbb E[R]=0\), so \(\mathrm{MSE}=\mathbb V[R]=\mathrm{SSE}/3=\tfrac12\). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">\(\mathbb V[aR+b]=a^2\,\mathbb V[R]\): a shift does not change the spread. <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">\(\mathrm{Cov}[U,W]=\mathbb E[UW]-\mathbb E[U]\,\mathbb E[W]\); its sign says whether \(U,W\) go up together (MML Def. 6.5, p.190). Our \(\mathrm{Cov}[T,Y]=\tfrac13\); the best line has \(\mathrm{Cov}[T,R]=0\). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Covariance matrix: entry \((i,j)\) is \(\mathrm{Cov}[U_i,U_j]\) (MML Def. 6.7). Unit 3&rsquo;s \(S\) is the covariance matrix of a uniformly selected one of its four students. <span class="tier-u">[UNDERSTAND]</span></li>
+</ul>
+</section>
+
+<!-- L23-23: takeaways 2 -->
+<section>
+<h4>L23 takeaways (2 of 2): sums, and why attention divides by \(\sqrt{d_k}\)</h4>
+<ul>
+<li class="fragment">Large <strong>differences</strong> between attention scores make softmax put almost all weight on one key, and the gradients through it become tiny. <span class="tier-u">[UNDERSTAND]</span></li>
+<li class="fragment">\(\mathbb V[U+W]=\mathbb V[U]+\mathbb V[W]+2\,\mathrm{Cov}[U,W]\). Independent \(\Rightarrow\) \(\mathbb E[UW]=\mathbb E[U]\,\mathbb E[W]\), \(\mathrm{Cov}=0\), variances add (MML p.193&ndash;194). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Toy model, \(\mathbf q^\top\mathbf k\) with \(d_k\) independent terms of mean \(0\), variance \(1\): \(\;\mathbb V=d_k\), \(\sigma=\sqrt{d_k}\). Dividing by \(\sqrt{d_k}\) makes the variance \(1\): it controls the typical size of the scores, not uniform attention. <span class="tier-m">[MASTER]</span></li>
+</ul>
+<div class="key-question fragment">\(\mathbb E[R]\) says where a distribution is centred and \(\mathbb V[R]\) how spread out it is, but not its <strong>shape</strong>. Our \(R\) has only two values; noise in new scores can take any value. <span style="color:rgb(30,90,160)"><strong>L24: the standard shape of noise, the Normal distribution \(\mathcal N(\mu,\sigma^2)\)</strong></span>, fixed by exactly a mean and a variance.</div>
+</section>
+
+<!-- ════════════════ L24 ════════════════ -->
+<!-- ═══════════════════════════════════════════════════════════════
+     L24 — The Normal Distribution (Tue Dec 8)
+     Question: what does it mean to model noise with a Normal distribution? (L25: it leads to least squares.)
+     Course data: t = (0,1,2)^T h, y = (1,3,2)^T, best line 1.5 + 0.5 t, residuals r = (-0.5, 1, -0.5)^T.
+       L21: P(R=-0.5) = 2/3, P(R=1) = 1/3, E[R] = 0.  L23: V[R] = E[R^2] = 1/2 = MSE.
+       Two experiments (L24-02): R = pick one of our observed students (empirical distribution);
+       eps = the noise of a new score, a MODEL we choose. sigma^2 = 1/2 is chosen to match the MSE
+       (for illustration; L25 shows it is the ML estimate), not deduced from V[R].
+       L24's noise model for our data: N(0, 1/2), density e^{-x^2}/sqrt(pi).
+     Letters: B one coin flip, M number of heads (MML's m), U a generic continuous random variable
+       (MML writes X; X stays the data matrix), Z standard normal, eps the noise, D a die.
+     Separate examples (labelled): fair coins, uniform densities, dice, the Your-turn noise N(0, 9).
+     Revised 2026-11-12 after the ChatGPT review (23 -> 19 slides); cut content is in the speaker notes,
+       marked "Cut 2026-11-12 (ChatGPT review)".
+     Polished 2026-11-17 against AGENTS.md §10 (motivation lines before Bernoulli / mu+sigma Z / 68-95-99.7;
+       "spread" -> standard deviation; density-not-probability warning on L24-11; L24-13 questions on our model).
+     Numbers verified: runs_local/unit06/verify_L24.py (fractions where exact, math.erf otherwise);
+       figures: slides/figures/gen_u6_L24.py (asserts every number drawn).
+     ═══════════════════════════════════════════════════════════════ -->
+
+<!-- L24-00: title -->
+<section>
+<h2 style="font-size:1.3em;">L24 — The Normal Distribution</h2>
+<p><strong>Reading:</strong></p>
+<ul>
+<li>MML &sect;6.6, pp.205&ndash;206: Example 6.8 (Bernoulli), Example 6.9 (Binomial), Figure 6.10.</li>
+<li>MML &sect;6.2.2, pp.180&ndash;181: Definition 6.1, probability density function; eq. (6.16); the Remark on \(\mathbb P(X=x)=0\).</li>
+<li>MML &sect;6.5, pp.197&ndash;198: eq. (6.62), the Gaussian (normal) density; the standard normal.</li>
+<li>MML &sect;6.5.3, p.201: eqs. (6.78)&ndash;(6.79), sums of independent Gaussians; p.203: shifting and scaling a Gaussian.</li>
+</ul>
+<p class="fragment"><strong>The plan:</strong></p>
+<ol>
+<li class="fragment">Two random experiments: picking one of <strong>our</strong> students, and a <span style="color:rgb(30,90,160)"><strong>model</strong></span> for the noise of a <strong>new</strong> score.</li>
+<li class="fragment">Warm-up with coins: Bernoulli and Binomial. The Binomial bars take a bell shape.</li>
+<li class="fragment">A variable with any real value: a <span style="color:rgb(30,90,160)"><strong>probability density</strong></span>; area = probability.</li>
+<li class="fragment">The bell&rsquo;s formula: the <span style="color:rgb(30,90,160)"><strong>normal distribution</strong></span> \(\mathcal N(\mu,\sigma^2)\), \(\mu+\sigma Z\), the 68&ndash;95&ndash;99.7 rule.</li>
+<li class="fragment">Why noise is often approximately normal: many small independent effects added up.</li>
+</ol>
+</section>
+
+<!-- ─────────────── Part 0: the question ─────────────── -->
+
+<!-- L24-01 -->
+<section>
+<h4>Where L23 left us: the residual of a randomly chosen student</h4>
+<img src="../images/unit06/u6-L24-fig01-residual-table.png" alt="Stick plot of the residual R of a randomly chosen student: value -0.5 with probability 2/3, value 1 with probability 1/3; a dashed line at the mean 0." style="float:right; max-height:300px; max-width:40%; margin:0 0 0.5em 1em; border-radius:6px;">
+<p>Data: \(\mathbf t=(0,1,2)^\top\) hours, \(\mathbf y=(1,3,2)^\top\) points; best line \(\hat y=1.5+0.5t\); residuals \(\mathbf r=(-0.5,\ 1,\ -0.5)^\top\).</p>
+<p>Pick one of our three students at random; \(R\) = that student&rsquo;s residual.</p>
+<table style="width:auto; margin:0.3em 0; font-size:0.95em;">
+<tr><th style="padding:0.15em 0.6em;">value \(x\) of \(R\)</th><td style="padding:0.15em 0.6em;">\(-0.5\)</td><td style="padding:0.15em 0.6em;">\(1\)</td></tr>
+<tr><th style="padding:0.15em 0.6em;">\(\mathbb P(R=x)\)</th><td style="padding:0.15em 0.6em;">\(\tfrac23\)</td><td style="padding:0.15em 0.6em;">\(\tfrac13\)</td></tr>
+</table>
+<ul>
+<li>L21: \(\mathbb E[R]=\tfrac23(-0.5)+\tfrac13(1)=0\): the residuals average to \(0\) (not too high or too low on average).</li>
+<li>L23: \(\mathbb V[R]=\mathbb E[R^2]=\tfrac23\cdot\tfrac14+\tfrac13\cdot1=\tfrac12=\mathrm{MSE}\), the average squared residual.</li>
+<li class="fragment">\(R\) takes only the values our three students already have. The only thing random is <strong>which</strong> student we pick.</li>
+<li class="fragment">A new, fourth student is not in this table. That student&rsquo;s error could be \(0.37\), \(-1.2\), &hellip;: <strong>any real number</strong>.</li>
+</ul>
+<aside class="notes">"R is L21's random variable: pick one of our three students at random, R is that student's residual." "The standard deviation of R is sqrt(1/2), about 0.71." "Next slide: the error of a new student is a different random variable, from a different random experiment."</aside>
+</section>
+
+<!-- L24-02 -->
+<section>
+<h4>Two different random experiments: our data vs. new scores</h4>
+<table style="width:auto; margin:0.3em auto; font-size:0.9em;">
+<tr><th style="padding:0.25em 0.6em;"></th><th style="padding:0.25em 0.6em;">pick from our observed data (L21&ndash;L23)</th><th style="padding:0.25em 0.6em;">model of new / unobserved scores (L24&ndash;L25)</th></tr>
+<tr><th style="padding:0.25em 0.6em;">randomness comes from</th><td style="padding:0.25em 0.6em;">which observed student is chosen</td><td style="padding:0.25em 0.6em;">an assumed noise process</td></tr>
+<tr class="fragment"><th style="padding:0.25em 0.6em;">random variable</th><td style="padding:0.25em 0.6em;">\(R\), one of the three observed residuals</td><td style="padding:0.25em 0.6em;">\(\varepsilon\), the noise of a new score: &ensp;new score \(=\) line&rsquo;s prediction \(+\ \varepsilon\)</td></tr>
+<tr class="fragment"><th style="padding:0.25em 0.6em;">distribution</th><td style="padding:0.25em 0.6em;">read off the data: \(\mathbb P(R=-0.5)=\tfrac23\), \(\mathbb P(R=1)=\tfrac13\)</td><td style="padding:0.25em 0.6em;">a model we <strong>choose</strong> (today: the normal distribution)</td></tr>
+<tr class="fragment"><th style="padding:0.25em 0.6em;">purpose</th><td style="padding:0.25em 0.6em;">describe the data we have</td><td style="padding:0.25em 0.6em;">explain / predict uncertain scores</td></tr>
+</table>
+<ul>
+<li class="fragment">Our data can suggest a model for \(\varepsilon\), and a number for its spread (L25).</li>
+<li class="fragment">Three residuals cannot <strong>prove</strong> what the distribution of \(\varepsilon\) is.</li>
+</ul>
+<div class="key-question fragment"><strong>What distribution should we choose for the noise \(\varepsilon\) of a new score?</strong> We want: (1) any real value; (2) centered at \(0\); (3) a spread set by one number, the standard deviation \(\sigma\) (L23); (4) small errors common, large errors rare.</div>
+<aside class="notes">"The left column is a finite experiment we can list completely: three students, each with probability 1/3. The right column is a statistical model: an assumption about how a new score is produced." "epsilon is the name L25 uses for the noise in y = x^T w + epsilon." "Today: first the simplest discrete distributions (coins), where a bell shape appears by itself; then densities; then the bell's formula."</aside>
+</section>
+
+<!-- ─────────────── Part 1: coins ─────────────── -->
+
+<!-- L24-03 -->
+<section>
+<h4>Warm-up, a separate example: coin flips (Bernoulli, Binomial)</h4>
+<p>Why coins: counting heads in many flips is the simplest place where a bell shape appears by itself.</p>
+<div class="mathbox">
+<strong>Definition</strong> (MML Example 6.8, eq. (6.92), p.205). A random variable \(B\) with values \(0,1\) and \(\mathbb P(B=1)=\mu\), \(\mathbb P(B=0)=1-\mu\) has the <strong>Bernoulli distribution</strong> \(\mathrm{Ber}(\mu)\).
+<span class="tier-m">[MASTER]</span>
+</div>
+<ul>
+<li class="fragment">\(\mathbb E[B]=0\cdot(1-\mu)+1\cdot\mu=\mu\); &ensp;\(B^2=B\), so \(\mathbb V[B]=\mathbb E[B^2]-(\mathbb E[B])^2=\mu-\mu^2=\mu(1-\mu)\) (L23; MML (6.93)&ndash;(6.94)). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment"><strong>Binomial</strong> \(\mathrm{Bin}(N,\mu)\) (MML Example 6.9, p.206): \(M=B_1+\dots+B_N\) = number of heads in \(N\) independent \(\mathrm{Ber}(\mu)\) flips.
+<ul>
+<li>\(\mathbb E[M]=\mathbb E[B_1]+\dots+\mathbb E[B_N]=N\mu\) (linearity, L21); &ensp;\(\mathbb V[M]=\mathbb V[B_1]+\dots+\mathbb V[B_N]=N\mu(1-\mu)\) (independent: variances add, L23). <span class="tier-m">[MASTER]</span></li>
+<li>\(\mathbb P(M=m)=\binom Nm\mu^m(1-\mu)^{N-m}\): \(\binom Nm\) ways to place \(m\) heads, each of probability \(\mu^m(1-\mu)^{N-m}\). <span class="tier-u">[UNDERSTAND]</span></li>
+</ul></li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.1em auto; font-size:0.88em;">
+<tr><th style="padding:0.1em 0.6em;">\(N=3\) fair flips (\(\mu=\tfrac12\)): heads \(m\)</th><td style="padding:0.1em 0.6em;">\(0\)</td><td style="padding:0.1em 0.6em;">\(1\)</td><td style="padding:0.1em 0.6em;">\(2\)</td><td style="padding:0.1em 0.6em;">\(3\)</td></tr>
+<tr><th style="padding:0.1em 0.6em;">sequences (each \(\tfrac18\))</th><td style="padding:0.1em 0.6em;">TTT</td><td style="padding:0.1em 0.6em;">HTT, THT, TTH</td><td style="padding:0.1em 0.6em;">HHT, HTH, THH</td><td style="padding:0.1em 0.6em;">HHH</td></tr>
+<tr><th style="padding:0.1em 0.6em;">\(\mathbb P(M=m)\)</th><td style="padding:0.1em 0.6em;">\(\tfrac18\)</td><td style="padding:0.1em 0.6em;">\(\tfrac38\)</td><td style="padding:0.1em 0.6em;">\(\tfrac38\)</td><td style="padding:0.1em 0.6em;">\(\tfrac18\)</td></tr>
+</table>
+<p class="fragment" style="text-align:center; margin:0.1em 0 0 0;">From the formulas: \(\;\mathbb E[M]=N\mu=3\cdot\tfrac12=\tfrac32\), &ensp;\(\mathbb V[M]=N\mu(1-\mu)=3\cdot\tfrac14=\tfrac34\).</p>
+<aside class="notes">"General Bernoulli mean and variance: E[B] = 0(1-mu) + 1 mu = mu. V[B] = (0-mu)^2 (1-mu) + (1-mu)^2 mu = mu(1-mu)(mu + 1 - mu) = mu(1-mu)." "Fair coin, mu = 1/2: E[B] = 1/2, V[B] = 1/4 (a slide bullet until 2026-11-17; the slide now derives the general formulas with L23's V = E[B^2] - (E[B])^2)."
+Cut 2026-11-12 (ChatGPT review): the three slides "One coin flip", "Count the heads in three fair flips" and "The Binomial distribution" are merged into this one; the Binomial pmf is now [UNDERSTAND], not MASTER. Removed from the slide: (1) "MML calls the parameter mu because it is the mean; in data: any yes/no outcome (spam or not, pass or not)"; (2) the check of the mean from the table: E[M] = (0*1 + 1*3 + 2*3 + 3*1)/8 = 12/8 = 3/2; (3) the check of the pmf: P(M=1) = C(3,1) (1/2)(1/2)^2 = 3/8; (4) "C(N,m) is the number of ways to choose which m of the N flips are heads, e.g. C(3,1) = 3: HTT, THT, TTH"; "independent flips multiply (L22)".</aside>
+</section>
+
+<!-- L24-04 -->
+<section>
+<h4>More flips: the Binomial bars take a bell shape</h4>
+<img src="../images/unit06/u6-L24-fig02-binomial-bells.png" alt="Four bar charts of P(M = m) for M ~ Bin(N, 1/2): N = 1 (two equal bars), N = 4, N = 16, N = 64. As N grows the bars form a symmetric bell around N/2." style="display:block; margin:0 auto 0.3em auto; max-height:195px; max-width:96%; border-radius:6px;">
+<p style="font-size:0.85em; text-align:center; margin:0;">Fair coins, \(M\sim\mathrm{Bin}(N,\tfrac12)\): mean \(\mathbb E[M]=N\mu=\tfrac N2\), standard deviation \(\sigma=\sqrt{N\mu(1-\mu)}=\sqrt{N\cdot\tfrac12\cdot\tfrac12}=\tfrac{\sqrt N}{2}\).</p>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.92em;">
+<tr><th style="padding:0.15em 0.6em;">\(N\)</th><td style="padding:0.15em 0.6em;">\(1\)</td><td style="padding:0.15em 0.6em;">\(4\)</td><td style="padding:0.15em 0.6em;">\(16\)</td><td style="padding:0.15em 0.6em;">\(64\)</td></tr>
+<tr><th style="padding:0.15em 0.6em;">mean \(N/2\)</th><td style="padding:0.15em 0.6em;">\(0.5\)</td><td style="padding:0.15em 0.6em;">\(2\)</td><td style="padding:0.15em 0.6em;">\(8\)</td><td style="padding:0.15em 0.6em;">\(32\)</td></tr>
+<tr><th style="padding:0.15em 0.6em;">standard deviation \(\sigma=\sqrt N/2\)</th><td style="padding:0.15em 0.6em;">\(0.5\)</td><td style="padding:0.15em 0.6em;">\(1\)</td><td style="padding:0.15em 0.6em;">\(2\)</td><td style="padding:0.15em 0.6em;">\(4\)</td></tr>
+</table>
+<ul>
+<li class="fragment">From \(N=16\) on, one shape: highest at the mean, symmetric, falling off fast on both sides. A <span style="color:rgb(30,90,160)"><strong>bell</strong></span>. (MML Figure 6.10, p.206: \(\mathrm{Bin}(15,\mu)\).)</li>
+<li class="fragment">As \(N\) grows the bell moves right (mean \(N/2\)) and gets wider (\(\sigma=\sqrt N/2\)), but keeps its shape.</li>
+</ul>
+<div class="key-question fragment">The bell must have a formula. But the noise \(\varepsilon\) of a new score is not a whole number: <strong>how do we give probabilities to a variable that takes any real value?</strong></div>
+</section>
+
+<!-- ─────────────── Part 2: density ─────────────── -->
+
+<!-- L24-05 -->
+<section>
+<h4>From bars to area: probability as the area under a curve</h4>
+<img src="../images/unit06/u6-L24-fig03-bars-as-areas.png" alt="Bars of Bin(16, 1/2), each of width 1; the bars for m = 6 to 10 are blue, total area about 0.79; a smooth bell curve passes through the bar tops." style="float:right; max-height:330px; max-width:46%; margin:0 0 0.5em 1em; border-radius:6px;">
+<p>The problem: \(\varepsilon\) can be any real number, so we cannot list its values in a table, one probability each.</p>
+<ul>
+<li class="fragment">\(M\sim\mathrm{Bin}(16,\tfrac12)\). Each bar has width \(1\), so <strong>bar area = bar height</strong> \(=\mathbb P(M=m)\).</li>
+<li class="fragment">All bars together: area \(1\).</li>
+<li class="fragment">\(\mathbb P(6\le M\le 10)\) = area of the blue bars \(=\sum_{m=6}^{10}\binom{16}{m}\big/2^{16}=\tfrac{51766}{65536}\approx0.79\).</li>
+<li class="fragment">A smooth curve follows the bar tops. The blue bars cover \(5.5\) to \(10.5\); the area under the curve there is also \(\approx0.79\).</li>
+<li class="fragment">Only a picture: \(M\) is still a whole number; it does not become a continuous variable.</li>
+<li class="fragment">What it suggests for a variable with any real value: keep only a curve. <span style="color:rgb(30,90,160)"><strong>Probability = area under the curve.</strong></span></li>
+</ul>
+<aside class="notes">"51766 = C(16,6)+...+C(16,10) = 8008+11440+12870+11440+8008; 2^16 = 65536." "The curve is N(8, 4), the normal with the same mean 8 and variance 4; we name it later today. Its area from 5.5 to 10.5 is 0.789."</aside>
+</section>
+
+<!-- L24-06 -->
+<section>
+<h4>Probability density: probability is area under a curve</h4>
+<div class="mathbox">
+<strong>Definition</strong> (MML &sect;6.2.2, Definition 6.1 and eq. (6.16), p.181). A function \(f\) with
+\[f(x)\ge0\ \text{for all }x,\qquad \int_{-\infty}^{\infty}f(x)\,dx=1\]
+is a <strong>probability density function</strong> (pdf). A <strong>continuous random variable</strong> \(U\) has density \(f\) if, for all \(a\le b\),
+\[\mathbb P(a\le U\le b)=\int_a^b f(x)\,dx .\]
+<span class="tier-m">[MASTER]</span>
+</div>
+<ul>
+<li class="fragment">MML writes \(X\); \(X\) stays our data matrix, so we write \(U\).</li>
+<li class="fragment">The area under \(f\) between \(a\) and \(b\) is the probability that \(U\) lands in \([a,b]\).</li>
+<li class="fragment">One point has probability \(0\): \(\mathbb P(U=a)=\int_a^a f(x)\,dx=0\) (MML Remark, p.181). Only intervals get positive probability.</li>
+<li class="fragment">L21&ndash;L23&rsquo;s sums become integrals (MML Def. 6.3, eq. (6.28), p.187): \(\;\mathbb E[U]=\int x\,f(x)\,dx\), &ensp;\(\mathbb V[U]=\int\big(x-\mathbb E[U]\big)^2f(x)\,dx\). <span class="tier-u">[UNDERSTAND]</span></li>
+</ul>
+</section>
+
+<!-- L24-07 -->
+<section>
+<h4>A density, worked: the uniform density on \([-1,1]\)</h4>
+<img src="../images/unit06/u6-L24-fig04-uniform.png" alt="Left: the density of height 1/2 on [-1, 1], with the strip from 0 to 0.5 shaded, area 0.25. Right: a density of height 2 on [0, 0.5], total area 0.5 times 2 = 1." style="float:right; max-height:250px; max-width:46%; margin:0 0 0.5em 1em; border-radius:6px;">
+<p>A separate example (MML Example 6.3, p.182, also uses a uniform density).</p>
+<ul>
+<li>\(f(x)=\tfrac12\) for \(-1\le x\le1\), \(f(x)=0\) elsewhere.</li>
+<li class="fragment">Total area: width \(2\) times height \(\tfrac12\) \(=1\) ✓ &ensp;So \(f\) is a density.</li>
+<li class="fragment">\(\mathbb P(0\le U\le 0.5)=\int_0^{0.5}\tfrac12\,dx=0.25\). &ensp;\(\mathbb P(U=0.37)=0\).</li>
+</ul>
+<p class="fragment" style="clear:both;"><strong>Questions students ask</strong></p>
+<ul>
+<li class="fragment"><em>Can a density be bigger than \(1\)?</em> Yes. Height \(2\) on \([0,\,0.5]\): area \(0.5\cdot2=1\) (MML pp.182&ndash;183). \(f(x)\) is <strong>not</strong> a probability; areas are.</li>
+<li class="fragment"><em>Then what does \(f(x)\) mean?</em> For a small width \(h\): \(\;\mathbb P(x\le U\le x+h)\approx f(x)\,h\), e.g. \(\mathbb P(0.37\le U\le0.38)=0.01\cdot\tfrac12=0.005\). Larger \(f(x)\): values near \(x\) are more likely.</li>
+</ul>
+</section>
+
+<!-- ─────────────── Part 3: the normal distribution ─────────────── -->
+
+<!-- L24-08 -->
+<section>
+<h4>The bell&rsquo;s formula: start from \(e^{-z^2/2}\)</h4>
+<img src="../images/unit06/u6-L24-fig05-bell-formula.png" alt="Dashed gray: e^{-z^2/2}, height 1 at 0, 0.607 at 1, 0.135 at 2, 0.011 at 3, area sqrt(2 pi) about 2.507. Solid blue: the same curve divided by sqrt(2 pi), height 0.399 at 0, area 1." style="float:right; max-height:300px; max-width:44%; margin:0 0 0.5em 1em; border-radius:6px;">
+<p>We need a density that is highest at \(0\), symmetric, and falls off fast on both sides.</p>
+<table class="fragment" style="width:auto; margin:0.3em 0; font-size:0.92em;">
+<tr><th style="padding:0.15em 0.6em;">\(z\)</th><td style="padding:0.15em 0.6em;">\(0\)</td><td style="padding:0.15em 0.6em;">\(\pm1\)</td><td style="padding:0.15em 0.6em;">\(\pm2\)</td><td style="padding:0.15em 0.6em;">\(\pm3\)</td></tr>
+<tr><th style="padding:0.15em 0.6em;">\(e^{-z^2/2}\)</th><td style="padding:0.15em 0.6em;">\(1\)</td><td style="padding:0.15em 0.6em;">\(0.607\)</td><td style="padding:0.15em 0.6em;">\(0.135\)</td><td style="padding:0.15em 0.6em;">\(0.011\)</td></tr>
+</table>
+<ul>
+<li class="fragment">\(e^{-z^2/2}\): symmetric, largest at \(z=0\); by \(z=3\) about \(1\%\) of the peak. (The \(\tfrac12\) will make the variance exactly \(1\).)</li>
+<li class="fragment">Its area: \(\int_{-\infty}^{\infty}e^{-z^2/2}\,dz=\sqrt{2\pi}\approx2.507\) (the Gaussian integral, Calc 3). <span class="tier-e">[EXPLORE]</span></li>
+<li class="fragment">Divide by it, so the area is \(1\): &ensp;\(\varphi(z)=\tfrac{1}{\sqrt{2\pi}}e^{-z^2/2}\), &ensp;\(\varphi(0)\approx0.399\).</li>
+<li class="fragment">Center at \(\mu\), width \(\sigma\): put \(\tfrac{x-\mu}{\sigma}\) in place of \(z\). The curve is now \(\sigma\) times wider, so its area is \(\sigma\); multiply by \(\tfrac1\sigma\):</li>
+</ul>
+<div class="fragment" style="clear:both;">
+\[\frac1\sigma\,\varphi\!\left(\frac{x-\mu}{\sigma}\right)=\frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)\]
+</div>
+<aside class="notes">"The Gaussian integral: square it, switch to polar coordinates (Calc 3); EXPLORE only."
+Cut 2026-11-12 (ChatGPT review): the slide "Move the center to mu, set the width to sigma" is merged into this one. Its table: 1. shift, z -> x - mu, the peak moves from 0 to x = mu; 2. stretch, x - mu -> (x - mu)/sigma, the curve becomes sigma times wider; 3. rescale, multiply by 1/sigma, because sigma times wider made the area sigma. Step 3 is the Calc 2 substitution x = mu + sigma z, dx = sigma dz: the integral of phi((x - mu)/sigma) dx is sigma times the integral of phi(z) dz = sigma. The middle form (1/(sigma sqrt(2 pi))) exp(...) is the same number as 1/sqrt(2 pi sigma^2) exp(...).</aside>
+</section>
+
+<!-- L24-09 -->
+<section>
+<h4>The normal distribution \(\mathcal N(\mu,\sigma^2)\)</h4>
+<img src="../images/unit06/u6-L24-fig06-family.png" alt="Three normal densities: N(0,1) peaked at 0 with height 0.4; N(2,1), the same curve moved to 2; N(0,4), sigma = 2, wider and half as high (0.2)." style="float:right; max-height:300px; max-width:42%; margin:0 0 0.5em 1em; border-radius:6px;">
+<div class="mathbox">
+<strong>Definition</strong> (MML &sect;6.5, eq. (6.62), p.198). A continuous random variable \(U\) has the <strong>normal</strong> (<strong>Gaussian</strong>) distribution with parameters \(\mu\) and \(\sigma^2&gt;0\), written \(U\sim\mathcal N(\mu,\sigma^2)\), if its density is
+\[p(x\mid\mu,\sigma^2)=\frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\left(-\frac{(x-\mu)^2}{2\sigma^2}\right).\]
+The <strong>standard normal</strong> is \(\mathcal N(0,1)\), density \(\varphi(z)=\tfrac{1}{\sqrt{2\pi}}e^{-z^2/2}\) (MML p.198). We write \(Z\sim\mathcal N(0,1)\).
+<span class="tier-m">[MASTER]</span>
+</div>
+<ul>
+<li class="fragment">\(\mu\): where the bell is centered. \(\sigma\): how wide it is. Wider is lower: the area stays \(1\).</li>
+<li class="fragment">Reading the formula: \((x-\mu)^2/\sigma^2\) = squared distance from \(\mu\) in units of \(\sigma\); far from \(\mu\) the density is small; \(\tfrac1{\sqrt{2\pi\sigma^2}}\) makes the area \(1\).</li>
+<li class="fragment">\(p(x\mid\mu,\sigma^2)\), MML&rsquo;s notation: the density at \(x\); after the bar, the parameters.</li>
+<li class="fragment">⚠️ The second number is the <strong>variance</strong> \(\sigma^2\), not \(\sigma\): \(\mathcal N(0,4)\) has \(\sigma=2\).</li>
+</ul>
+<aside class="notes">"Next slide: E[U] = mu and V[U] = sigma^2. MML p.198: a Gaussian is 'fully specified by its mean and covariance' (one variable: mean and variance)."</aside>
+</section>
+
+<!-- L24-10 -->
+<section>
+<h4>Every normal is a shifted, stretched standard normal: \(U=\mu+\sigma Z\)</h4>
+<p>The density of \(\mathcal N(\mu,\sigma^2)\) is \(\varphi\) moved to \(\mu\), \(\sigma\) times wider. Does moving and stretching \(Z\) itself do the same?</p>
+<div class="mathbox">
+<strong>Theorem</strong> (MML p.203: shifting and scaling a Gaussian gives a Gaussian). Let \(Z\sim\mathcal N(0,1)\), \(\mu\) a number, \(\sigma&gt;0\). Then
+\[U=\mu+\sigma Z\ \sim\ \mathcal N(\mu,\sigma^2),\qquad\text{and conversely, if }U\sim\mathcal N(\mu,\sigma^2):\quad Z=\frac{U-\mu}{\sigma}\sim\mathcal N(0,1).\]
+<span class="tier-m">[MASTER]</span>
+</div>
+<ul>
+<li class="fragment">Why \(U\) has the density \(p(x\mid\mu,\sigma^2)\), in one line: write \(\mathbb P(a\le U\le b)\) as an area under \(\varphi\), and substitute \(z=\tfrac{x-\mu}{\sigma}\) (Calc 2).</li>
+<li class="fragment">\(\mathbb E[Z]=0\) (\(\varphi\) is symmetric); \(\;\mathbb V[Z]=\int z^2\varphi(z)\,dz=1\) (by parts). <span class="tier-e">[EXPLORE]</span></li>
+<li class="fragment">Mean, by linearity (L21): \(\;\mathbb E[\mu+\sigma Z]=\mu+\sigma\,\mathbb E[Z]=\mu\). &ensp;Variance, by L23&rsquo;s \(\mathbb V[aR+b]=a^2\,\mathbb V[R]\): \(\;\mathbb V[\mu+\sigma Z]=\sigma^2\,\mathbb V[Z]=\sigma^2\).</li>
+<li class="fragment">So in \(\mathcal N(\mu,\sigma^2)\): <span style="color:rgb(30,90,160)"><strong>\(\mu\) is the mean, \(\sigma^2\) the variance, \(\sigma\) the standard deviation.</strong></span></li>
+<li class="fragment">\(Z=(U-\mu)/\sigma\) is <strong>standardizing</strong> (subtract the mean, divide by \(\sigma\)), as L19&rsquo;s \(z_i=(t_i-\bar t)/s\).</li>
+</ul>
+<aside class="notes">"V[Z] = 1: integrate by parts with u = z, dv = z phi(z) dz, v = -phi(z): the integral of z^2 phi = [-z phi] + integral of phi = 0 + 1." "The converse is the same computation run backward."
+Cut 2026-11-12 (ChatGPT review): the proof slide is moved here. HW candidate (one step).
+Proof that mu + sigma Z has the density p(x | mu, sigma^2).
+Assume: Z has density phi(z) = e^{-z^2/2}/sqrt(2 pi); sigma > 0; U = mu + sigma Z.
+To prove: P(a <= U <= b) = integral from a to b of p(x | mu, sigma^2) dx for all a <= b, where p(x | mu, sigma^2) = exp(-(x - mu)^2/(2 sigma^2)) / sqrt(2 pi sigma^2). Then U has that density (Def. 6.1).
+Method: write the event in terms of Z, then substitute z = (x - mu)/sigma (Calc 2).
+1. a <= mu + sigma Z <= b iff (a - mu)/sigma <= Z <= (b - mu)/sigma (subtract mu, divide by sigma > 0).
+2. So P(a <= U <= b) = integral from (a - mu)/sigma to (b - mu)/sigma of phi(z) dz (Z has density phi).
+3. Substitute z = (x - mu)/sigma, dz = dx/sigma; the limits become x = a, x = b: = integral from a to b of (1/sigma) phi((x - mu)/sigma) dx.
+4. (1/sigma) phi((x - mu)/sigma) = e^{-(x - mu)^2/(2 sigma^2)} / (sigma sqrt(2 pi)) = p(x | mu, sigma^2).
+For HW: give steps 1, 2 and 4; the student does step 3.</aside>
+</section>
+
+<!-- L24-11 -->
+<section>
+<h4>A noise model for our data: we choose \(\varepsilon\sim\mathcal N(0,\tfrac12)\)</h4>
+<img src="../images/unit06/u6-L24-fig07-our-noise.png" alt="The density e^{-x^2}/sqrt(pi) of N(0, 1/2): height 0.564 at 0; at -0.5, the value two of our residuals took, height 0.439; at 1, the value of the third residual, height 0.208." style="float:right; max-height:290px; max-width:42%; margin:0 0 0.5em 1em; border-radius:6px;">
+<ul>
+<li>We <strong>choose</strong> a normal model for the noise \(\varepsilon\) of a new score. It is an assumption: three residuals cannot prove it.</li>
+<li class="fragment">Center \(\mu=0\): the noise is not too high or too low on average (our residuals average to \(0\), L21).</li>
+<li class="fragment">Variance: for illustration we use \(\sigma^2=\tfrac12\), the average squared residual of our line: \(\mathrm{MSE}=\tfrac13(0.25+1+0.25)=\tfrac12\) (L23).</li>
+<li class="fragment">\(\sigma^2=\tfrac12\) is a choice, not a consequence of \(\mathbb V[R]=\tfrac12\). <span style="color:rgb(30,90,160)"><strong>L25: it is the best choice in a precise sense (maximum likelihood).</strong></span></li>
+<li class="fragment">The density \(p(x\mid\mu,\sigma^2)=\frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\big(-\frac{(x-\mu)^2}{2\sigma^2}\big)\) with \(\mu=0\), \(\sigma^2=\tfrac12\): &ensp;\(p(x\mid0,\tfrac12)=\tfrac{1}{\sqrt{\pi}}\,e^{-x^2}\).</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.3em 0; font-size:0.9em;">
+<tr><th style="padding:0.15em 0.5em;">noise value \(x\)</th><td style="padding:0.15em 0.5em;">\(0\)</td><td style="padding:0.15em 0.5em;">\(-0.5\) (residuals of students 1, 3)</td><td style="padding:0.15em 0.5em;">\(1\) (residual of student 2)</td><td style="padding:0.15em 0.5em;">\(2\)</td></tr>
+<tr><th style="padding:0.15em 0.5em;">model density \(p(x\mid0,\tfrac12)\)</th><td style="padding:0.15em 0.5em;">\(0.564\)</td><td style="padding:0.15em 0.5em;">\(0.439\)</td><td style="padding:0.15em 0.5em;">\(0.208\)</td><td style="padding:0.15em 0.5em;">\(0.010\)</td></tr>
+</table>
+<ul>
+<li class="fragment">Under this model, noise near \(1\) is less likely than noise near \(-0.5\): the density is lower there.</li>
+<li class="fragment">⚠️ \(0.208\) is a density, not a probability: \(\mathbb P(\varepsilon=1)=0\).</li>
+</ul>
+<aside class="notes">"sqrt(2 pi * 1/2) = sqrt(pi); (x - 0)^2 / (2 * 1/2) = x^2." "The model is about a new score's noise; the table only evaluates the model's density at the values our residuals took." "L25 multiplies these heights, one per student: the likelihood. Maximizing it over sigma^2 gives SSE/N = 1.5/3 = 1/2."
+Cut 2026-11-12 (ChatGPT review): "By the theorem: epsilon = Z/sqrt(2). Our noise is the standard normal, scaled by sigma = 1/sqrt(2), about 0.71." Also removed: the old wording "Center: L21's E[R] = 0, the line is right on average" and "Spread: L23's V[R] = MSE = 1/2. Take sigma^2 = 1/2", which read as if sigma^2 were deduced from V[R].</aside>
+</section>
+
+<!-- L24-12 -->
+<section>
+<h4>How likely is a normal value within \(1\sigma\), \(2\sigma\), \(3\sigma\) of its mean?</h4>
+<img src="../images/unit06/u6-L24-fig08-68-95-997.png" alt="The classic bell curve with three shaded bands: mu plus or minus sigma (68%), mu plus or minus 2 sigma (95%), mu plus or minus 3 sigma (99.7%)." style="float:right; max-height:280px; max-width:42%; margin:0 0 0.5em 1em; border-radius:6px;">
+<p>We wanted small errors common, large errors rare. <strong>How</strong> common, in numbers?</p>
+<p>For \(Z\sim\mathcal N(0,1)\), with density \(\varphi(z)=\tfrac1{\sqrt{2\pi}}e^{-z^2/2}\):</p>
+<table class="fragment" style="width:auto; margin:0.3em 0; font-size:0.92em;">
+<tr><th style="padding:0.15em 0.5em;">\(k\)</th><td style="padding:0.15em 0.5em;">\(1\)</td><td style="padding:0.15em 0.5em;">\(2\)</td><td style="padding:0.15em 0.5em;">\(3\)</td></tr>
+<tr><th style="padding:0.15em 0.5em;">\(\mathbb P(-k\le Z\le k)=\int_{-k}^{k}\varphi(z)\,dz\)</th><td style="padding:0.15em 0.5em;">\(0.6827\)</td><td style="padding:0.15em 0.5em;">\(0.9545\)</td><td style="padding:0.15em 0.5em;">\(0.9973\)</td></tr>
+</table>
+<ul>
+<li class="fragment">\(e^{-z^2/2}\) has no antiderivative in elementary functions: these areas are computed numerically (software, tables).</li>
+<li class="fragment">They are probabilities the <strong>model</strong> implies (areas under its density), not frequencies counted in any data.</li>
+</ul>
+<div class="mathbox fragment" style="clear:both;">
+<strong>The 68&ndash;95&ndash;99.7 rule.</strong> If \(U\sim\mathcal N(\mu,\sigma^2)\), then for \(k=1,2,3\):
+\[\mathbb P(\mu-k\sigma\le U\le\mu+k\sigma)\approx0.68,\ \ 0.95,\ \ 0.997 .\]
+<span class="tier-m">[MASTER]</span>
+</div>
+<ul>
+<li class="fragment">Why the same numbers for every \(\mu,\sigma\): \(U=\mu+\sigma Z\), and \(\;\mu-k\sigma\le U\le\mu+k\sigma\iff-k\le Z\le k\).</li>
+</ul>
+<aside class="notes">"The rule is not in MML; it is standard in every statistics text. The three numbers are erf(k/sqrt 2) for k = 1, 2, 3."</aside>
+</section>
+
+<!-- L24-13 -->
+<section>
+<h4>The 68&ndash;95&ndash;99.7 rule for our noise model \(\mathcal N(0,\tfrac12)\)</h4>
+<p>Model: \(\varepsilon\sim\mathcal N(0,\tfrac12)\), \(\;\sigma=\tfrac1{\sqrt2}\approx0.71\). What the model implies for the noise of a new score:</p>
+<table style="width:auto; margin:0.3em auto; font-size:0.92em;">
+<tr><th style="padding:0.15em 0.6em;">interval \([-k\sigma,\ k\sigma]\)</th><td style="padding:0.15em 0.6em;">\([-0.71,\ 0.71]\)</td><td style="padding:0.15em 0.6em;">\([-1.41,\ 1.41]\)</td><td style="padding:0.15em 0.6em;">\([-2.12,\ 2.12]\)</td></tr>
+<tr><th style="padding:0.15em 0.6em;">model probability</th><td style="padding:0.15em 0.6em;">\(\approx0.68\)</td><td style="padding:0.15em 0.6em;">\(\approx0.95\)</td><td style="padding:0.15em 0.6em;">\(\approx0.997\)</td></tr>
+</table>
+<ul>
+<li class="fragment">Our residuals: \(-0.5\), \(-0.5\) lie within \(1\sigma\); \(\;1\) lies between \(1\sigma\) and \(2\sigma\). Nothing unusual for this model.</li>
+<li class="fragment">But three values are far too few to check a \(68\%\).</li>
+</ul>
+<p class="fragment" style="margin-bottom:0;"><strong>Questions students ask</strong></p>
+<ul>
+<li class="fragment"><em>How likely is noise above \(1.41\) (\(2\sigma\))?</em> Outside \([-1.41,1.41]\): \(1-0.95=0.05\); half of it above, by symmetry: \(\approx0.025\) (more precisely \(0.023\)).</li>
+<li class="fragment"><em>Can the noise be huge?</em> Possible (the density is positive everywhere), but rare: \(\mathbb P(|\varepsilon|&gt;4\sigma)=\mathbb P(|Z|&gt;4)\approx0.00006\).</li>
+<li class="fragment"><em>Is real noise exactly normal?</em> No: \(\varepsilon\sim\mathcal N(0,\sigma^2)\) is a <strong>model</strong>. Next: why it is often a good one.</li>
+</ul>
+</section>
+
+<!-- ─────────────── Part 4: why normal ─────────────── -->
+
+<!-- L24-14 -->
+<section>
+<h4>Why noise is often approximately normal <span class="tier-u">[UNDERSTAND]</span></h4>
+<p>A test score&rsquo;s noise: many small sources added up (sleep, a misread question, a lucky guess, a grading slip, &hellip;).</p>
+<img src="../images/unit06/u6-L24-fig09-dice-clt.png" alt="Four bar charts of the sum of n fair dice: n = 1 is flat on 1 to 6; n = 2 is a triangle on 2 to 12; n = 4 and n = 16 follow the drawn normal curve with the same mean and variance closely." style="display:block; margin:0 auto 0.2em auto; max-height:170px; max-width:96%; border-radius:6px;">
+<p style="font-size:0.85em; text-align:center; margin:0;">A separate example: the sum of \(n\) fair dice (bars), and the normal curve with the same mean and variance (black).</p>
+<ul>
+<li class="fragment">One die is flat; the sum of \(4\) dice already follows the bell. Same for the Binomial: \(M=B_1+\dots+B_N\), a sum of coin flips.</li>
+</ul>
+<div class="mathbox fragment">
+<ul style="margin:0;">
+<li><strong>Central limit theorem</strong> (informal, no proof; MML p.197, margin): a sum of many independent random variables with the same distribution (finite variance) is approximately normal, <strong>whatever</strong> that distribution is.</li>
+<li><strong>Sums of independent normals</strong> (no proof; MML (6.78)&ndash;(6.79), p.201): \(U_1\sim\mathcal N(\mu_1,\sigma_1^2)\), \(U_2\sim\mathcal N(\mu_2,\sigma_2^2)\) independent \(\Rightarrow\) \(U_1+U_2\sim\mathcal N(\mu_1+\mu_2,\ \sigma_1^2+\sigma_2^2)\); <strong>variances</strong> add.</li>
+</ul>
+</div>
+<aside class="notes">"MML p.197: the Gaussian 'arises naturally when we consider sums of independent and identically distributed random variables. This is known as the central limit theorem (Grinstead and Snell, 1997).' No proof in this course."
+Cut 2026-11-12 (ChatGPT review): the two slides "Sums of independent normals are normal" and "Why noise is so often normal: the central limit theorem" are merged into this one, with no new calculations. Removed from the slides: (1) the general form aU_1 + bU_2 ~ N(a mu_1 + b mu_2, a^2 sigma_1^2 + b^2 sigma_2^2); (2) the example: two independent sources, each N(0, 1/4), sum N(0, 1/4 + 1/4) = N(0, 1/2), our noise model; (3) the warning: variances add, not standard deviations: the sum has sigma = 1/sqrt(2), about 0.71, not 1/2 + 1/2 = 1; (4) "The mean and variance are not new: linearity (L21), and the variance of a sum of independent variables (L23); new: the sum is still normal"; (5) the dice numbers: one die, values 1..6 each 1/6, E[D] = 7/2, V[D] = 35/12; the sum of n independent dice has mean 7n/2 (L21) and variance 35n/12 (L23); the black curve is N(3.5 n, 35 n / 12).</aside>
+</section>
+
+<!-- L24-15 -->
+<section>
+<h4>The lecture&rsquo;s question, answered: what it means to model noise as \(\mathcal N(0,\sigma^2)\)</h4>
+<table style="width:auto; margin:0.4em auto; font-size:0.92em;">
+<tr><th style="padding:0.2em 0.6em;">what we wanted for the noise \(\varepsilon\) of a new score</th><th style="padding:0.2em 0.6em;">how \(\varepsilon\sim\mathcal N(0,\sigma^2)\) gives it</th></tr>
+<tr><td style="padding:0.2em 0.6em;">any real value</td><td style="padding:0.2em 0.6em;">a density, positive on the whole line</td></tr>
+<tr class="fragment"><td style="padding:0.2em 0.6em;">centered at \(0\)</td><td style="padding:0.2em 0.6em;">\(\mathbb E[\varepsilon]=0\); symmetric about \(0\)</td></tr>
+<tr class="fragment"><td style="padding:0.2em 0.6em;">a spread set by \(\sigma\)</td><td style="padding:0.2em 0.6em;">\(\mathbb V[\varepsilon]=\sigma^2\); \(\;\varepsilon=\sigma Z\)</td></tr>
+<tr class="fragment"><td style="padding:0.2em 0.6em;">small errors common, large rare</td><td style="padding:0.2em 0.6em;">the 68&ndash;95&ndash;99.7 rule, e.g. \(\mathbb P(|\varepsilon|\le2\sigma)\approx0.95\)</td></tr>
+<tr class="fragment"><td style="padding:0.2em 0.6em;">a reason to believe it</td><td style="padding:0.2em 0.6em;">noise = many small independent effects added up \(\Rightarrow\) approximately normal (central limit theorem)</td></tr>
+</table>
+<ul>
+<li class="fragment">It is a <strong>model we choose</strong> for new scores, not a fact read off our three residuals.</li>
+<li class="fragment">For our three students, for illustration: \(\sigma^2=\tfrac12\) (the average squared residual), &ensp;density \(p(x\mid0,\tfrac12)=\tfrac1{\sqrt\pi}e^{-x^2}\). L25: why \(\tfrac12\) is the maximum-likelihood estimate.</li>
+</ul>
+</section>
+
+<!-- L24-16: your turn -->
+<section>
+<h4>Your turn: a different noise model</h4>
+<div class="quickcheck"><strong>Your turn.</strong> A separate example, not our data: a model predicts exam scores, and its noise is \(\varepsilon\sim\mathcal N(0,9)\), in points.
+<ul style="list-style:none; padding-left:0.6em; margin-top:0.2em;">
+<li>(a) What are \(\mu\) and \(\sigma\)? Write \(\varepsilon\) as \(\mu+\sigma Z\) with \(Z\sim\mathcal N(0,1)\).</li>
+<li>(b) Which interval around \(0\) contains about \(95\%\) of the noise values?</li>
+<li>(c) About how likely is \(\varepsilon&gt;3\)?</li>
+<li>(d) Two independent noises, each \(\mathcal N(0,9)\), are added. What is the distribution of the sum? Its \(\sigma\)?</li>
+<li>(e) A new student&rsquo;s score lands \(10\) points above the prediction: \(\varepsilon=10\). How many \(\sigma\) is that? Is it surprising under this model?</li>
+</ul></div>
+<ul>
+<li class="fragment">(a) \(\mu=0\), \(\sigma^2=9\), \(\sigma=3\): &ensp;\(\varepsilon=3Z\).</li>
+<li class="fragment">(b) \(\mu\pm2\sigma\): \(\;[-6,\ 6]\).</li>
+<li class="fragment">(c) \(3=1\sigma\). Outside \([-3,3]\): \(1-0.68=0.32\); half of it above: \(\approx0.16\).</li>
+<li class="fragment">(d) Variances add: \(9+9=18\), so \(\mathcal N(0,18)\), \(\;\sigma=\sqrt{18}\approx4.24\) (not \(3+3=6\)).</li>
+<li class="fragment">(e) \(10/3\approx3.3\sigma\), beyond \(3\sigma=9\): \(\;\mathbb P(|\varepsilon|&gt;10)&lt;\mathbb P(|\varepsilon|&gt;9)\approx1-0.997=0.003\). Very surprising: check that score, or the model.</li>
+</ul>
+<aside class="notes">"(c) exactly: 1 - Phi(1) = 0.1587. (e) exactly: P(|eps| > 10) = 2(1 - Phi(10/3)) = 0.00086."</aside>
+</section>
+
+<!-- L24-17: takeaways 1 -->
+<section>
+<h4>L24 takeaways (1 of 2): two experiments, coins, densities</h4>
+<ul>
+<li class="fragment">Two random experiments. \(R\): pick one of our observed students; its distribution is read off the data. \(\varepsilon\): the noise of a new score; its distribution is a <strong>model we choose</strong>. <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Bernoulli \(\mathrm{Ber}(\mu)\): one yes/no outcome, \(\mathbb P(B=1)=\mu\); \(\;\mathbb E[B]=\mu\), \(\;\mathbb V[B]=\mu(1-\mu)\) (MML (6.92)&ndash;(6.94)). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Binomial \(\mathrm{Bin}(N,\mu)\): heads in \(N\) independent flips; \(\;\mathbb E[M]=N\mu\), \(\;\mathbb V[M]=N\mu(1-\mu)\). <span class="tier-m">[MASTER]</span>
+<ul><li>\(\mathbb P(M=m)=\binom Nm\mu^m(1-\mu)^{N-m}\) (MML (6.95)&ndash;(6.97)). <span class="tier-u">[UNDERSTAND]</span> For large \(N\) the bars take a bell shape.</li></ul></li>
+<li class="fragment">Probability density \(f\) (MML Def. 6.1): \(f\ge0\), total area \(1\), and \(\mathbb P(a\le U\le b)=\int_a^b f(x)\,dx\). <span class="tier-m">[MASTER]</span>
+<ul><li>One point has probability \(0\). \(f(x)\) can exceed \(1\): areas are probabilities, heights are not.</li></ul></li>
+</ul>
+</section>
+
+<!-- L24-18: takeaways 2 -->
+<section>
+<h4>L24 takeaways (2 of 2): the normal distribution</h4>
+<ul>
+<li class="fragment">\(U\sim\mathcal N(\mu,\sigma^2)\): density \(\;p(x\mid\mu,\sigma^2)=\tfrac{1}{\sqrt{2\pi\sigma^2}}\exp\!\big(-\tfrac{(x-\mu)^2}{2\sigma^2}\big)\) (MML (6.62)); \(\;\mathbb E[U]=\mu\), \(\;\mathbb V[U]=\sigma^2\). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Standard normal \(Z\sim\mathcal N(0,1)\). &ensp;\(U=\mu+\sigma Z\), &ensp;\(Z=(U-\mu)/\sigma\). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">68&ndash;95&ndash;99.7: the model&rsquo;s probabilities for \(\mu\pm\sigma,\ \mu\pm2\sigma,\ \mu\pm3\sigma\). <span class="tier-m">[MASTER]</span></li>
+<li class="fragment">Many small independent effects add up to approximately normal noise (central limit theorem); independent normals add to a normal, variances add (MML (6.78)). <span class="tier-u">[UNDERSTAND]</span></li>
+<li class="fragment">Our noise model, chosen for illustration: \(\varepsilon\sim\mathcal N(0,\tfrac12)\), density \(\tfrac1{\sqrt\pi}e^{-x^2}\); \(\sigma^2=\tfrac12\) matches the average squared residual. <span class="tier-m">[MASTER]</span></li>
+</ul>
+<div class="key-question fragment">L25: \(\;y_i=\mathbf x_i^\top\mathbf w+\varepsilon_i\), &ensp;\(\varepsilon_i\sim\mathcal N(0,\sigma^2)\) independent. Now every score has a density. <strong>Which \(\mathbf w\) makes the density of our three students&rsquo; scores highest?</strong> The answer is called maximum likelihood, and it is the least-squares line.</div>
+</section>
+
+<!-- ════════════════ L25 ════════════════ -->
+<!-- ═══════════════════════════════════════════════════════════════
+     L25 — Linear Regression from a Probabilistic View: MLE = Least Squares (Thu Dec 10, last lecture)
+     Question (L19): data are noisy; how sure can we be of what a model learned?
+     Story: we have a best line, but the scores are not on it -> assume each score contains random noise ->
+     choose a Normal model for it -> under that model, which line makes the observed scores most likely? ->
+     the least-squares line (a conclusion under the model's assumptions) -> [UNDERSTAND] if before the data we
+     also believe the weights are not huge -> MAP = ridge.
+     Course data: t = (0,1,2)^T h, y = (1,3,2)^T, X = [1 t], w* = (3/2,1/2)^T, residuals (-1/2,1,-1/2)^T, SSE = 3/2.
+     Worked likelihood: sigma = 1; least-squares line vs the flat line y^ = 2 (Unit 2's average), SSE 1.5 vs 2.
+     sigma^2_ML = SSE/N = 1/2 (= L23's MSE). MAP [UNDERSTAND]: prior w ~ N(0, tau^2 I), lambda = sigma^2/tau^2;
+     tau^2 = sigma^2 gives L18's w = (1, 2/3)^T.
+     Your turn (labelled): the same students, a line through the origin, w_ML = 7/5, sigma^2_ML = 7/5.
+     Revised 2026-11-12 after the ChatGPT review (docs/records/cross_checks/2026-11-12-unit6-deck_*.md):
+     26 -> 21 slides; cut material is in the speaker notes, labelled "Cut 2026-11-12 (ChatGPT review)".
+     Numbers: runs_local/unit06/verify_L25.py; figures: slides/figures/gen_u6_L25.py.
+     ═══════════════════════════════════════════════════════════════ -->
+
+<!-- L25-00: title -->
+<section>
+<h2 style="font-size:1.3em;">L25 — Linear Regression from a Probabilistic View: MLE = Least Squares</h2>
+<p><strong>Reading:</strong></p>
+<ul>
+<li>MML &sect;9.1, p.291: eqs. (9.3)&ndash;(9.4), the model with Gaussian noise</li>
+<li>MML &sect;9.2, p.292: eq. (9.5), the likelihood is a product</li>
+<li>MML &sect;9.2.1, pp.293&ndash;294: eqs. (9.7)&ndash;(9.12), maximum likelihood and the normal equation</li>
+<li>MML &sect;9.2.1, pp.297&ndash;298: eqs. (9.20)&ndash;(9.22), estimating the noise variance</li>
+<li><span class="tier-u">[UNDERSTAND]</span> MML &sect;9.2.3, pp.300&ndash;301: eqs. (9.24)&ndash;(9.31), MAP; &sect;9.2.4, p.303: eqs. (9.33)&ndash;(9.34), MAP and ridge</li>
+</ul>
+<p class="fragment"><strong>The plan:</strong></p>
+<ol>
+<li class="fragment">The scores are not on the best line. Assume each contains random <span style="color:rgb(30,90,160)"><strong>noise</strong></span>; choose a Normal model for it.</li>
+<li class="fragment">Under that model, the density of our three scores for a given line: the <span style="color:rgb(30,90,160)"><strong>likelihood</strong></span>.</li>
+<li class="fragment">The line with the largest likelihood is the least-squares line:<span style="color:rgb(30,90,160)"><strong>MLE = least squares</strong></span>, under the model.</li>
+<li class="fragment">How noisy? Estimate \(\sigma^2\), and draw a band around the line.</li>
+<li class="fragment"><span class="tier-u">[UNDERSTAND]</span> Believe, before the data, that the weights are not huge: MAP \(=\) L18&rsquo;s ridge.</li>
+<li class="fragment">The course in one picture.</li>
+</ol>
+</section>
+
+<!-- ─────────────── Part 1: a model of the noise ─────────────── -->
+
+<!-- L25-01: L19's question -->
+<section>
+<h4>We have a best line, but the scores are not on it</h4>
+<p>Data: \(\mathbf t=(0,1,2)^\top\) hours, \(\;\mathbf y=(1,3,2)^\top\) points, model \(\hat y=w_0+w_1t\), \(\;X=[\,\mathbf 1\ \ \mathbf t\,]\).</p>
+<table style="width:auto; margin:0.3em auto; font-size:0.95em;">
+<tr><th>student \(i\)</th><th>\(t_i\)</th><th>\(y_i\)</th><th>\(\hat y_i=1.5+0.5\,t_i\)</th><th>residual \(r_i=y_i-\hat y_i\)</th></tr>
+<tr><td>\(1\)</td><td>\(0\)</td><td>\(1\)</td><td>\(1.5\)</td><td>\(-0.5\)</td></tr>
+<tr><td>\(2\)</td><td>\(1\)</td><td>\(3\)</td><td>\(2\)</td><td>\(1\)</td></tr>
+<tr><td>\(3\)</td><td>\(2\)</td><td>\(2\)</td><td>\(2.5\)</td><td>\(-0.5\)</td></tr>
+</table>
+<ul>
+<li class="fragment">Units 2&ndash;5: the best \(\mathbf w\) minimizes \(\mathrm{SSE}(\mathbf w)=\sum_i(y_i-\mathbf x_i^\top\mathbf w)^2\).</li>
+<li class="fragment">It solves \(X^\top X\mathbf w=X^\top\mathbf y\) (L04, L09&ndash;L10, L12): \(\;\mathbf w^\ast=(1.5,\ 0.5)^\top\), \(\;\mathrm{SSE}(\mathbf w^\ast)=1.5\).</li>
+<li class="fragment">No line goes through all three scores. L19 ended: three new students would give a different \(\mathbf w^\ast\).</li>
+<li class="fragment">Two things Units 2&ndash;5 never said:
+<ul>
+<li>where do the residuals come from?</li>
+<li>why add up the <strong>squares</strong> \(r_i^2\), and not, say, \(|r_i|\)?</li>
+</ul></li>
+</ul>
+<div class="key-question fragment">Assume each score contains random noise, and choose a model for it. Then ask: <span style="color:rgb(30,90,160)"><strong>under that model, which \(\mathbf w\) gives the scores we saw the highest density?</strong></span></div>
+</section>
+
+<!-- L25-02: the noise model, in words -->
+<section>
+<h4>A model of the noise: the line, plus a random error</h4>
+<img src="../images/unit06/u6-L25-fig01-noise-model.png" alt="The three students (0,1), (1,3), (2,2) and the line y = 1.5 + 0.5 t. At each t a purple bell curve, the density of a Normal distribution with mean on the line and standard deviation 1, drawn sideways. The density height at each observed score is marked: 0.352, 0.242, 0.352." style="float:right; max-height:420px; max-width:44%; margin:0 0 0.5em 1em; border-radius:6px;">
+<ul>
+<li>Assume student \(i\)&rsquo;s score is \(\;Y_i=w_0+w_1t_i+\varepsilon_i\): the line, plus an error \(\varepsilon_i\).</li>
+<li class="fragment">\(Y_i\), \(\varepsilon_i\) are random variables (L21). \(Y_i\): the score before we see it; \(y_i\): the score we saw.</li>
+<li class="fragment">What we assume about the errors:
+<table style="width:auto; margin:0.2em 0; font-size:0.9em;">
+<tr><th>assumption</th><th>in symbols</th><th>from</th></tr>
+<tr><td>average \(0\): not too high or too low on average</td><td>\(\mathbb E[\varepsilon_i]=0\)</td><td>L21</td></tr>
+<tr><td>same spread for everyone</td><td>\(\mathbb V[\varepsilon_i]=\sigma^2\)</td><td>L23</td></tr>
+<tr><td>bell-shaped: we choose the Normal</td><td>\(\varepsilon_i\sim\mathcal N(0,\sigma^2)\)</td><td>L24</td></tr>
+<tr><td>one error says nothing about another</td><td>\(\varepsilon_1,\varepsilon_2,\varepsilon_3\) independent</td><td>L22</td></tr>
+</table></li>
+<li class="fragment">L24: \(\mu+\sigma Z\sim\mathcal N(\mu,\sigma^2)\), \(Z\sim\mathcal N(0,1)\). Here \(\mu=w_0+w_1t_i\) and \(\varepsilon_i=\sigma Z\):<br>\(Y_i\sim\mathcal N(w_0+w_1t_i,\ \sigma^2)\).</li>
+<li class="fragment">Figure: each purple curve is the density of \(Y_i\), centered on the line. \(\sigma=1\) is a value we pick for the picture; we estimate \(\sigma\) from the data later in this lecture.</li>
+</ul>
+<aside class="notes">"MML Figure 9.1(b), p.289, is the same picture: three bells centered on the function." "Why these four assumptions: the first three are L21, L23, L24 applied to an error; independence is what lets us multiply on the next slides." "These are assumptions we choose, not facts about the data. Every conclusion today holds under them." "epsilon is Greek; MML keeps it lowercase although it is a random variable."</aside>
+</section>
+
+<!-- L25-03: observed residual vs assumed noise; Y_i -> y_i -> r_i -->
+<section>
+<h4>Two kinds of randomness: a residual we observed, noise we assume</h4>
+<table style="width:auto; margin:0.2em auto; font-size:0.95em;">
+<tr><th></th><th>\(R\) (L21&ndash;L23)</th><th>\(\varepsilon_i\) (L24&ndash;L25)</th></tr>
+<tr><td>what it is</td><td>the residual of one of our three students, picked at random</td><td>the noise in student \(i\)&rsquo;s score</td></tr>
+<tr><td>what is random</td><td>which student we pick; the data are fixed</td><td>the score itself</td></tr>
+<tr><td>distribution</td><td>read off the data: \(\mathbb P(R=-0.5)=\tfrac23\), \(\mathbb P(R=1)=\tfrac13\)</td><td>assumed: \(\mathcal N(0,\sigma^2)\)</td></tr>
+</table>
+<p class="fragment" style="margin:0.3em 0 0.1em;">From the model to the data to the fitted line:</p>
+<table class="fragment" style="width:auto; margin:0.1em auto; font-size:0.95em;">
+<tr><th>random score \(Y_i\) (model)</th><th></th><th>observed \(y_i\) (data)</th><th></th><th>fitted residual \(r_i=y_i-\hat y_i\)</th></tr>
+<tr><td>\(Y_1\sim\mathcal N(w_0,\ \sigma^2)\)</td><td>\(\to\)</td><td>\(1\)</td><td>\(\to\)</td><td>\(1-1.5=-0.5\)</td></tr>
+<tr><td>\(Y_2\sim\mathcal N(w_0+w_1,\ \sigma^2)\)</td><td>\(\to\)</td><td>\(3\)</td><td>\(\to\)</td><td>\(3-2=1\)</td></tr>
+<tr><td>\(Y_3\sim\mathcal N(w_0+2w_1,\ \sigma^2)\)</td><td>\(\to\)</td><td>\(2\)</td><td>\(\to\)</td><td>\(2-2.5=-0.5\)</td></tr>
+</table>
+<ul>
+<li class="fragment">Noise \(\varepsilon_i=Y_i-(w_0+w_1t_i)\): uses the model&rsquo;s weights, which we do not know. Never observed.</li>
+<li class="fragment">Residual \(r_i=y_i-(1.5+0.5\,t_i)\): uses our fitted weights \(\mathbf w^\ast\). Three numbers we computed.</li>
+<li class="fragment">So the residuals \(r_i\) are computed stand-ins for the unobserved \(\varepsilon_i\). Later in this lecture they give the estimate of \(\sigma^2\).</li>
+</ul>
+<aside class="notes">"This is the table L24 opened with, rewritten here." "Say it slowly: R is a probability statement about our three numbers; epsilon is a statistical model of how scores are produced. They are two different random experiments." "If asked: R's distribution describes the data we have; the model for epsilon is what lets us say anything about a fourth student."</aside>
+</section>
+
+<!-- L25-04: definition of the model -->
+<section>
+<h4>Linear regression with Gaussian noise <span class="tier-m">[MASTER]</span></h4>
+<div class="mathbox">
+<strong>Definition</strong> (MML &sect;9.1, eqs. (9.3)&ndash;(9.4), p.291). Given inputs \(\mathbf x_1,\dots,\mathbf x_N\) (\(\mathbf x_i^\top\) is row \(i\) of \(X\)) and weights \(\mathbf w\), the scores are
+\[Y_i=\mathbf x_i^\top\mathbf w+\varepsilon_i,\qquad \varepsilon_i\sim\mathcal N(0,\sigma^2),\qquad \varepsilon_1,\dots,\varepsilon_N\ \text{independent}.\]
+Equivalently, \(Y_i\sim\mathcal N(\mathbf x_i^\top\mathbf w,\ \sigma^2)\), with density
+\[p(y_i\mid\mathbf w)=\frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\left(-\frac{(y_i-\mathbf x_i^\top\mathbf w)^2}{2\sigma^2}\right).\]
+</div>
+<ul>
+<li class="fragment">\(\mathbf x_i^\top\mathbf w\) is entry \(i\) of \(X\mathbf w\). For us \(\mathbf x_i=(1,\ t_i)^\top\), so \(\mathbf x_i^\top\mathbf w=w_0+w_1t_i\).</li>
+<li class="fragment">The density in the box is L24&rsquo;s density of \(\mathcal N(\mu,\sigma^2)\) (MML (6.62), p.198), with \(\mu=\mathbf x_i^\top\mathbf w\).</li>
+<li class="fragment">\(p(y_i\mid\mathbf w)\): the density at \(y_i\), if the weights are \(\mathbf w\). A density value, <strong>not</strong> the probability of the score \(y_i\) (L24: probability is area under the density).</li>
+<li class="fragment">For now \(\sigma\) is a fixed number, as in MML p.291. Later in this lecture we estimate it from the data.</li>
+</ul>
+<aside class="notes">"MML writes p(y | x, theta); its theta is our w."</aside>
+</section>
+
+<!-- ─────────────── Part 2: the likelihood ─────────────── -->
+
+<!-- L25-05: density at each observed score -->
+<section>
+<h4>How high is the density at each observed score, under the line \(\hat y=1.5+0.5t\)?</h4>
+<img src="../images/unit06/u6-L25-fig01-noise-model.png" alt="The same figure: the line y = 1.5 + 0.5 t with a Normal density curve (sigma = 1) at each student; the density heights at the observed scores are 0.352, 0.242, 0.352." style="float:right; max-height:400px; max-width:42%; margin:0 0 0.5em 1em; border-radius:6px;">
+<ul>
+<li>\(p(y_i\mid\mathbf w)=\frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\left(-\frac{(y_i-\mathbf x_i^\top\mathbf w)^2}{2\sigma^2}\right)\), &ensp;at \(\mathbf w=(1.5,\ 0.5)^\top\).</li>
+<li>\(\sigma=1\): our choice for now, to keep the numbers simple. The best line will not depend on \(\sigma\); we estimate \(\sigma\) later in this lecture.</li>
+</ul>
+<table style="width:auto; margin:0.3em 0; font-size:0.92em;">
+<tr><th>\(i\)</th><th>\(y_i\)</th><th>\(\mathbf x_i^\top\mathbf w\)</th><th>\(r_i\)</th><th>density \(\frac{1}{\sqrt{2\pi}}e^{-r_i^2/2}\)</th></tr>
+<tr class="fragment"><td>\(1\)</td><td>\(1\)</td><td>\(1.5\)</td><td>\(-0.5\)</td><td>\(0.352\)</td></tr>
+<tr class="fragment"><td>\(2\)</td><td>\(3\)</td><td>\(2\)</td><td>\(1\)</td><td>\(0.242\)</td></tr>
+<tr class="fragment"><td>\(3\)</td><td>\(2\)</td><td>\(2.5\)</td><td>\(-0.5\)</td><td>\(0.352\)</td></tr>
+</table>
+<ul>
+<li class="fragment">The density depends on \(y_i\) only through the residual \(r_i=y_i-\mathbf x_i^\top\mathbf w\).</li>
+<li class="fragment">Closer to the line, higher density. Largest at \(r_i=0\): \(\frac1{\sqrt{2\pi}}\approx0.399\).</li>
+<li class="fragment">⚠️ A density value is not a probability (L24: probability is the <strong>area</strong> under the density). A higher density means the score is more typical under this line.</li>
+</ul>
+</section>
+
+<!-- L25-06: joint density of the three scores, two lines -->
+<section>
+<h4>The joint density of the three scores: a product (independent errors)</h4>
+<ul>
+<li>L22: independent \(\Rightarrow\) \(\mathbb P(R_1=r,\,R_2=s)=\mathbb P(R_1=r)\,\mathbb P(R_2=s)\). For independent continuous random variables, the same holds for densities: joint density \(=\) product of the densities (MML (6.53), p.194).</li>
+<li>Our errors are independent (MML (9.5b), p.292): \(\;p(y_1,y_2,y_3\mid\mathbf w)=\prod_{i=1}^3 p(y_i\mid\mathbf w)\), &ensp;each factor \(\frac{1}{\sqrt{2\pi}}e^{-r_i^2/2}\) at \(\sigma=1\).</li>
+</ul>
+<img class="fragment" src="../images/unit06/u6-L25-fig02-two-lines.png" alt="Two panels, sigma = 1. Left: the line y = 1.5 + 0.5 t; density heights at the three scores 0.352, 0.242, 0.352; joint density (their product) about 0.0300. Right: the flat line y = 2; heights 0.242, 0.242, 0.399; joint density about 0.0234." style="display:block; margin:0.2em auto; max-height:205px; max-width:66%; border-radius:6px;">
+<table class="fragment" style="width:auto; margin:0.2em auto; font-size:0.88em;">
+<tr><th>line, \(\sigma=1\)</th><th>residuals \(\mathbf r\)</th><th>\(\mathrm{SSE}\)</th><th>joint density of our three scores</th></tr>
+<tr><td>\(\hat y=1.5+0.5t\) (least squares)</td><td>\((-0.5,\ 1,\ -0.5)^\top\)</td><td>\(1.5\)</td><td>\(0.352\cdot0.242\cdot0.352\approx\mathbf{0.0300}\)</td></tr>
+<tr><td>\(\hat y=2\) (Unit 2&rsquo;s average)</td><td>\((-1,\ 1,\ 0)^\top\)</td><td>\(2\)</td><td>\(0.242\cdot0.242\cdot0.399\approx0.0234\)</td></tr>
+</table>
+<ul>
+<li class="fragment">The flat line fits student 3 exactly (density \(0.399\)), students 1 and 2 worse. Product: \(0.0300&gt;0.0234\).</li>
+</ul>
+<div class="key-question fragment">Smaller \(\mathrm{SSE}\), larger joint density. Over <strong>all</strong> \(\mathbf w\), which one makes it largest?</div>
+<aside class="notes">"Cut 2026-11-12 (ChatGPT review): the separate slide 'Two lines compared' is merged into this one; its table is the table above." "Unit 2's 'predict the average for everyone' is the flat line y^ = 2, w = (2, 0)^T."</aside>
+</section>
+
+<!-- L25-07: definitions, likelihood and MLE -->
+<section>
+<h4>The joint density, as a function of \(\mathbf w\): the likelihood <span class="tier-m">[MASTER]</span></h4>
+<p>Model: \(Y_i=\mathbf x_i^\top\mathbf w+\varepsilon_i\), \(\;\varepsilon_i\sim\mathcal N(0,\sigma^2)\) independent. Data \(X\), \(\mathbf y=(y_1,\dots,y_N)^\top\).</p>
+<div class="mathbox">
+<strong>Definition</strong> (MML &sect;9.2, eq. (9.5b), p.292; &sect;9.2.1, eq. (9.7), p.293).
+<ul style="margin:0.2em 0;">
+<li>The <strong>likelihood</strong> of \(\mathbf w\) is the joint density of the data we saw, if the weights are \(\mathbf w\):
+\[p(\mathbf y\mid X,\mathbf w)=\prod_{i=1}^N p(y_i\mid\mathbf w)=\prod_{i=1}^N\frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\left(-\frac{(y_i-\mathbf x_i^\top\mathbf w)^2}{2\sigma^2}\right).\]</li>
+<li>The <strong>maximum likelihood estimate</strong> (MLE) is the \(\mathbf w\) that makes it largest:
+\(\;\mathbf w_{\mathrm{ML}}=\arg\max_{\mathbf w}\ p(\mathbf y\mid X,\mathbf w)\).</li>
+</ul>
+</div>
+<ul>
+<li class="fragment">The data \(X,\mathbf y\) are fixed: we saw them. Only \(\mathbf w\) varies: the likelihood is a <strong>function of \(\mathbf w\)</strong>.</li>
+<li class="fragment">It is <strong>not</strong> a probability of \(\mathbf w\) (MML Remark, p.293). For each \(\mathbf w\), it is a density of the data, read at the data we saw.</li>
+<li class="fragment">\(\arg\max_{\mathbf w}\): &ldquo;the \(\mathbf w\) that makes it largest&rdquo;, as \(\arg\min_{\mathbf w}\) in Units 2&ndash;5 was &ldquo;the \(\mathbf w\) that makes it smallest&rdquo;.</li>
+<li class="fragment">Our data, \(\sigma=1\): likelihood \(0.0300\) at \(\mathbf w=(1.5,\,0.5)^\top\) (least squares); \(\;0.0234\) at \(\mathbf w=(2,\,0)^\top\) (the flat line \(\hat y=2\)).</li>
+</ul>
+</section>
+
+<!-- ─────────────── Part 3: MLE = least squares ─────────────── -->
+
+<!-- L25-08: take the log; the theorem -->
+<section>
+<h4>Take the log: the log-likelihood is a constant minus \(\mathrm{SSE}/(2\sigma^2)\) <span class="tier-m">[MASTER]</span></h4>
+<p>Likelihood: \(\;p(\mathbf y\mid X,\mathbf w)=\prod_{i=1}^N\frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\left(-\frac{(y_i-\mathbf x_i^\top\mathbf w)^2}{2\sigma^2}\right)\). &ensp;\(\log\) is the natural log.</p>
+<ul>
+<li class="fragment">\(\log\) is strictly increasing (\(a&lt;b\iff\log a&lt;\log b\)): the \(\mathbf w\) that maximizes the likelihood also maximizes \(\log p(\mathbf y\mid X,\mathbf w)\), the <strong>log-likelihood</strong> (MML p.293).</li>
+<li class="fragment">Why bother: \(\log(ab)=\log a+\log b\) turns a product into a sum, easier to differentiate; and a product of many small densities is too small for a computer to store (MML p.293).</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.92em;">
+<tr><th>our data, \(\sigma=1\)</th><th>likelihood</th><th>its log</th><th>\(\mathrm{SSE}\)</th><th>the log, split</th></tr>
+<tr><td>\(\hat y=1.5+0.5t\)</td><td>\(0.0300\)</td><td>\(-3.507\)</td><td>\(1.5\)</td><td>\(-2.757-\tfrac{1.5}{2}\)</td></tr>
+<tr><td>\(\hat y=2\)</td><td>\(0.0234\)</td><td>\(-3.757\)</td><td>\(2\)</td><td>\(-2.757-\tfrac{2}{2}\)</td></tr>
+</table>
+<ul>
+<li class="fragment">Both lines: \(-2.757=-\tfrac32\log(2\pi)\), the same number. Only \(-\mathrm{SSE}/2\) changes from line to line.</li>
+</ul>
+<div class="mathbox fragment">
+<strong>Theorem</strong> (MML (9.8)&ndash;(9.10), pp.293&ndash;294). For linear regression with Gaussian noise,
+\[\log p(\mathbf y\mid X,\mathbf w)=-\frac N2\log(2\pi\sigma^2)-\frac{\mathrm{SSE}(\mathbf w)}{2\sigma^2},\qquad \mathrm{SSE}(\mathbf w)=\sum_{i=1}^N(y_i-\mathbf x_i^\top\mathbf w)^2 .\]
+</div>
+<aside class="notes">"Cut 2026-11-12 (ChatGPT review): the separate 'take the log' slide and its likelihood vs log-likelihood table (0.0300 -> -3.507, 0.0234 -> -3.757: same order) are merged here; the table shows both and the split into constant and SSE part, before the theorem states it in general." "-2.757 = -(3/2) log(2 pi) is the same for both lines: only SSE changes from line to line." "MML p.293 mentions numbers like 10^-256 for a product of many densities." "MML (9.10b), p.294: the negative log-likelihood, constant dropped, is ||y - Xw||^2 / (2 sigma^2) = SSE(w) / (2 sigma^2)."</aside>
+</section>
+
+<!-- L25-09: proof -->
+<section>
+<h4>Proof: the log-likelihood is \(-\frac N2\log(2\pi\sigma^2)-\mathrm{SSE}(\mathbf w)/(2\sigma^2)\)</h4>
+<ul>
+<li><strong>Assume:</strong> \(Y_i=\mathbf x_i^\top\mathbf w+\varepsilon_i\), \(\;\varepsilon_i\sim\mathcal N(0,\sigma^2)\) independent. So the likelihood is
+\[p(\mathbf y\mid X,\mathbf w)=\prod_{i=1}^N\frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\left(-\frac{r_i^2}{2\sigma^2}\right),\qquad r_i=y_i-\mathbf x_i^\top\mathbf w .\]</li>
+<li><strong>To prove:</strong> \(\log p(\mathbf y\mid X,\mathbf w)=-\frac N2\log(2\pi\sigma^2)-\frac{1}{2\sigma^2}\sum_i r_i^2\).</li>
+<li><strong>Method:</strong> take the log of the product, then of each factor.</li>
+</ul>
+<ol>
+<li class="fragment">Log of a product is the sum of the logs:
+\(\;\log p(\mathbf y\mid X,\mathbf w)=\sum_{i=1}^N\log\!\left[\frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\left(-\frac{r_i^2}{2\sigma^2}\right)\right].\)</li>
+<li class="fragment">One factor, with \(\log e^u=u\): \(\;\log\frac{1}{\sqrt{2\pi\sigma^2}}+\log\exp\!\left(-\frac{r_i^2}{2\sigma^2}\right)=-\frac12\log(2\pi\sigma^2)-\frac{r_i^2}{2\sigma^2}\).</li>
+<li class="fragment">Add the \(N\) factors: \(\;-\frac N2\log(2\pi\sigma^2)-\frac{1}{2\sigma^2}\sum_{i=1}^N r_i^2=-\frac N2\log(2\pi\sigma^2)-\frac{\mathrm{SSE}(\mathbf w)}{2\sigma^2}\).</li>
+</ol>
+<p class="fragment">The square \(r_i^2\) comes from the exponent of the Normal density, \(-\frac{(y-\mu)^2}{2\sigma^2}\).</p>
+</section>
+
+<!-- L25-10: MLE = least squares -->
+<section>
+<h4>Maximizing the likelihood is minimizing \(\mathrm{SSE}\) <span class="tier-m">[MASTER]</span></h4>
+<div class="mathbox">
+<strong>Theorem</strong> (MML (9.10)&ndash;(9.12), p.294). For linear regression with Gaussian noise and any fixed \(\sigma&gt;0\), \(\mathbf w\) maximizes the likelihood \(p(\mathbf y\mid X,\mathbf w)\) if and only if \(\mathbf w\) minimizes \(\mathrm{SSE}(\mathbf w)\). So \(\mathbf w_{\mathrm{ML}}\) is the least-squares \(\mathbf w^\ast\): it solves \(X^\top X\mathbf w=X^\top\mathbf y\).
+</div>
+<ul>
+<li class="fragment"><strong>Assume:</strong> \(\;\log p(\mathbf y\mid X,\mathbf w)=c-\frac{\mathrm{SSE}(\mathbf w)}{2\sigma^2}\), with \(c=-\frac N2\log(2\pi\sigma^2)\) (the log-likelihood theorem).</li>
+<li class="fragment"><strong>To prove:</strong> the same \(\mathbf w\) is best for both. &ensp;<strong>Method:</strong> three changes that do not move the best \(\mathbf w\).</li>
+</ul>
+<ol>
+<li class="fragment">\(\log\) is strictly increasing: maximize \(p(\mathbf y\mid X,\mathbf w)\) \(\iff\) maximize \(c-\frac{\mathrm{SSE}(\mathbf w)}{2\sigma^2}\).</li>
+<li class="fragment">\(c\) does not contain \(\mathbf w\): drop it. Maximize \(-\frac{\mathrm{SSE}(\mathbf w)}{2\sigma^2}\).</li>
+<li class="fragment">Multiply by \(-2\sigma^2&lt;0\): a negative factor turns largest into smallest. Minimize \(\mathrm{SSE}(\mathbf w)\), solved by \(X^\top X\mathbf w=X^\top\mathbf y\) (L04, L09&ndash;L10, L12).</li>
+</ol>
+<ul>
+<li class="fragment">Our data: \(\mathbf w_{\mathrm{ML}}=\mathbf w^\ast=(1.5,\ 0.5)^\top\). \(\sigma\) only rescales: we need not know \(\sigma\) to find the best line.</li>
+<li class="fragment">⚠️ A conclusion <strong>under the model</strong>: errors independent, each \(\mathcal N(0,\sigma^2)\) with the same \(\sigma\).</li>
+</ul>
+<aside class="notes">"MML (9.12c): theta_ML = (X^T X)^{-1} X^T y when X^T X is invertible; p.294 Remark: the Hessian X^T X is positive definite, so it is a global minimum. That is L10's argument." "Step 3 in words: the w with the largest value of -SSE/(2 sigma^2) is the w with the smallest SSE." "With sigma = 1 the likelihood at w*, 0.0300, is the largest possible."</aside>
+</section>
+
+<!-- L25-11: the picture over all w -->
+<section>
+<h4>Over all \(\mathbf w\): the likelihood is highest exactly where \(\mathrm{SSE}\) is lowest</h4>
+<img src="../images/unit06/u6-L25-fig03-contours.png" alt="Two contour maps over (w0, w1). Left: gray SSE contours, tilted ellipses, lowest at w* = (1.5, 0.5); the contour SSE = 2 passes through the flat line (2, 0). Right: purple likelihood contours for sigma = 1, the same ellipses, highest at w*; the contour 0.0234 passes through (2, 0)." style="display:block; margin:0.2em auto; max-height:300px; max-width:82%; border-radius:6px;">
+<ul>
+<li class="fragment">Left: contours of \(\mathrm{SSE}(\mathbf w)\), L19&rsquo;s ellipses. Right: contours of the likelihood, \(\sigma=1\).</li>
+<li class="fragment">The same ellipses: the likelihood \(=(2\pi)^{-3/2}\,e^{-\mathrm{SSE}(\mathbf w)/2}\) depends on \(\mathbf w\) only through \(\mathrm{SSE}(\mathbf w)\).</li>
+<li class="fragment">Example: the flat line \((2,0)^\top\) lies on the contour \(\mathrm{SSE}=2\), which is the likelihood contour \((2\pi)^{-3/2}e^{-1}\approx0.0234\).</li>
+<li class="fragment">Another \(\sigma\): the numbers on the right change; the ellipses and the top, \(\mathbf w^\ast\), do not.</li>
+</ul>
+</section>
+
+<!-- L25-12: is least squares always right? -->
+<section>
+<h4>Is least squares always the right choice? <span class="tier-u">[UNDERSTAND]</span></h4>
+<ul>
+<li>What we proved is conditional:
+<ul>
+<li><strong>if</strong> the errors are <strong>Normal</strong>, <strong>independent</strong>, with the <strong>same</strong> \(\sigma\),</li>
+<li><strong>then</strong> the maximum likelihood line is the least-squares line.</li>
+</ul></li>
+<li class="fragment">Not a theorem about all data: with another noise model the MLE can be another line, minimizing another loss.</li>
+<li class="fragment">Unit 2 chose least squares as a mathematical choice. Normal noise gives it a probabilistic reason, under these assumptions.</li>
+<li class="fragment">MML p.290 (margin): the type of noise is a modeling choice; MML Chapter 9, and this course, fix it Gaussian.</li>
+<li class="fragment">Why Normal is often reasonable: an error made of many small independent effects is close to Normal (L24, the central limit theorem; MML p.197, margin).</li>
+<li class="fragment">When it is not: a few scores far from the line (outliers). A squared residual of \(10\) adds \(100\) to \(\mathrm{SSE}\); one far-off score can pull the whole line.</li>
+</ul>
+<div class="key-question fragment">The loss is not arbitrary: <strong>choosing a loss is choosing a noise model.</strong> Squares \(\leftrightarrow\) Normal noise.</div>
+<aside class="notes">"Cut 2026-11-12 (ChatGPT review), optional reading: [EXPLORE] a separate example. If the error density were (1/(2b)) e^{-|eps|/b} (Laplace), the same steps give log p = const - (1/b) sum_i |r_i|: the MLE minimizes sum_i |r_i|, and is pulled less by one far-off score."</aside>
+</section>
+
+<!-- ─────────────── Part 4: how noisy? ─────────────── -->
+
+<!-- L25-13: sigma^2 by maximum likelihood -->
+<section>
+<h4>How noisy are the scores? Estimate \(\sigma^2\) by maximum likelihood too</h4>
+<img src="../images/unit06/u6-L25-fig04-sigma.png" alt="The log-likelihood at w* as a function of sigma squared, for our data: it rises steeply, peaks at sigma squared = SSE/N = 0.5, then falls slowly; at sigma squared = 1 it is -3.507." style="float:right; max-height:300px; max-width:40%; margin:0 0 0.5em 1em; border-radius:6px;">
+<ul>
+<li>L19: &ldquo;how sure?&rdquo; One unknown is left: \(\sigma\), the typical size of an error.</li>
+<li class="fragment">The log-likelihood theorem, with \(\sigma^2\) now unknown:
+\(\;\log p=-\tfrac N2\log 2\pi-\tfrac N2\log\sigma^2-\frac{\mathrm{SSE}(\mathbf w)}{2\sigma^2}\).</li>
+<li class="fragment">The best \(\mathbf w\) is \(\mathbf w^\ast\) for every \(\sigma^2\). Put \(\mathbf w=\mathbf w^\ast\), write \(s=\sigma^2\), differentiate in \(s\):
+\(\;\frac{d}{ds}\log p=-\frac{N}{2s}+\frac{\mathrm{SSE}(\mathbf w^\ast)}{2s^2}=\frac{\mathrm{SSE}(\mathbf w^\ast)-Ns}{2s^2}\).</li>
+<li class="fragment">Positive below \(s=\mathrm{SSE}(\mathbf w^\ast)/N\), negative above: highest there.</li>
+</ul>
+<div class="mathbox fragment">
+<strong>Result</strong> (MML &sect;9.2.1, eq. (9.22), p.298). For linear regression with Gaussian noise,
+\(\;\sigma^2_{\mathrm{ML}}=\dfrac{\mathrm{SSE}(\mathbf w^\ast)}{N}=\dfrac1N\sum_{i=1}^N\big(y_i-\mathbf x_i^\top\mathbf w^\ast\big)^2 .\) <span class="tier-m">[MASTER]</span>
+</div>
+<ul>
+<li class="fragment">Our data: \(\sigma^2_{\mathrm{ML}}=\frac{1.5}{3}=0.5\), &ensp;\(\hat\sigma=\sigma_{\mathrm{ML}}=\sqrt{0.5}\approx0.71\) points.</li>
+<li class="fragment">The same \(\tfrac12\) as L23&rsquo;s \(\mathrm{MSE}=\mathbb E[R^2]\) (\(R\): a randomly picked observed residual) and as L24&rsquo;s chosen model \(\mathcal N(0,\tfrac12)\): that choice is the maximum-likelihood estimate.</li>
+</ul>
+<aside class="notes">"Cut 2026-11-12 (ChatGPT review): the two separate slides 'Estimate sigma^2' and 'The estimate is the mean squared error' are merged here." "MML (9.21a): d/d(sigma^2) = -N/(2 sigma^2) + s/(2 sigma^4), with MML's s = SSE. We may maximize in two stages because the best w does not depend on sigma." "MML p.298: 'the empirical mean of the squared distances' between the line and the scores." "Cut 2026-11-12 (ChatGPT review), optional reading: [EXPLORE] with N = 3 students this is a rough estimate. Statistics courses divide by N - 2 instead of N (here 1.5 / 1 = 1.5), because the two weights were fitted to the same three scores."</aside>
+</section>
+
+<!-- L25-14: the band -->
+<section>
+<h4>What \(\hat\sigma\approx0.71\) says: a band around the line</h4>
+<img src="../images/unit06/u6-L25-fig05-band.png" alt="The line y = 1.5 + 0.5 t with a dark band of plus or minus 0.71 and a light band of plus or minus 1.41 around it; the three students lie inside the light band; a new student at t = 1.5 has prediction 2.25 and a vertical bar from 0.84 to 3.66." style="float:right; max-height:400px; max-width:44%; margin:0 0 0.5em 1em; border-radius:6px;">
+<ul>
+<li>Model: a score is \(Y=\hat y+\varepsilon\), \(\;\varepsilon\sim\mathcal N(0,\sigma^2)\).</li>
+<li class="fragment">L24, the 68&ndash;95&ndash;99.7 rule: under the model, a score is within \(\sigma\) of the line with probability about \(68\%\), within \(2\sigma\) about \(95\%\).</li>
+<li class="fragment">With \(\hat\sigma\approx0.71\): about \(95\%\) of scores within \(2\hat\sigma\approx1.41\) points of the line, <strong>if the model is right</strong>.</li>
+<li class="fragment">A new student, \(t=1.5\) hours: \(\hat y=1.5+0.5\cdot1.5=2.25\); band \(2.25\pm1.41\), from \(0.84\) to \(3.66\).</li>
+<li class="fragment">Our residuals \(-0.5,\ 1,\ -0.5\): all within \(2\hat\sigma\).</li>
+<li class="fragment">⚠️ A <strong>plug-in</strong> band: it treats \(\mathbf w^\ast\) and \(\hat\sigma\), estimated from three students, as exact, so it is not a guaranteed \(95\%\) interval. Both move with new data (L19). How much is a statistics course (confidence intervals). <span class="tier-e">[EXPLORE]</span></li>
+</ul>
+<div class="key-question fragment">L19 asked: how sure can we be? This course&rsquo;s answer: under Normal noise, least squares gives the maximum likelihood line, and \(\hat\sigma\) measures the noise: \(\pm2\hat\sigma\) around the line.</div>
+</section>
+
+<!-- L25-15: Your turn -->
+<section>
+<h4>Your turn: a line through the origin</h4>
+<div class="quickcheck"><strong>Your turn.</strong> The same three students, \(\mathbf t=(0,1,2)^\top\), \(\mathbf y=(1,3,2)^\top\), but a different model: a line through the origin (MML (9.4)), one weight \(w\):
+\(\;Y_i=w\,t_i+\varepsilon_i\), \(\;\varepsilon_i\sim\mathcal N(0,\sigma^2)\) independent.<br>
+Use \(\;\log p(\mathbf y\mid\mathbf t,w)=-\frac N2\log(2\pi\sigma^2)-\frac{\mathrm{SSE}(w)}{2\sigma^2}\) &ensp;and&ensp; \(\sigma^2_{\mathrm{ML}}=\mathrm{SSE}(w_{\mathrm{ML}})/N\).
+<ul style="list-style:none; padding-left:0.6em; margin-top:0.2em;">
+<li>(a) Write \(\mathrm{SSE}(w)\) as a quadratic in \(w\), and the log-likelihood.</li>
+<li>(b) Find \(w_{\mathrm{ML}}\): set the derivative of the log-likelihood to zero. Does the answer depend on \(\sigma\)?</li>
+<li>(c) Check that \(w_{\mathrm{ML}}\) solves the normal equation \(X^\top Xw=X^\top\mathbf y\) with \(X=\mathbf t\) (one column).</li>
+<li>(d) Find \(\sigma^2_{\mathrm{ML}}\). Compare with \(0.5\) for \(\hat y=1.5+0.5t\).</li>
+</ul></div>
+<ul>
+<li class="fragment">(a) \(\mathrm{SSE}(w)=(1-0)^2+(3-w)^2+(2-2w)^2=5w^2-14w+14\); &ensp;\(\log p=-\frac32\log(2\pi\sigma^2)-\frac{5w^2-14w+14}{2\sigma^2}\).</li>
+<li class="fragment">(b) \(\frac{d}{dw}\log p=-\frac{10w-14}{2\sigma^2}=0\Rightarrow w_{\mathrm{ML}}=\frac75=1.4\). A downward parabola in \(w\), so a maximum. No: \(\sigma\) only rescales.</li>
+<li class="fragment">(c) \(\mathbf t^\top\mathbf t=0+1+4=5\), &ensp;\(\mathbf t^\top\mathbf y=0+3+4=7\): &ensp;\(5w=7\), \(w=\frac75\) ✓</li>
+<li class="fragment">(d) \(\mathrm{SSE}\!\left(\frac75\right)=\frac{21}5=4.2\), &ensp;\(\sigma^2_{\mathrm{ML}}=\frac{4.2}3=1.4\). Larger than \(0.5\): the line through the origin has larger residuals, so a larger estimated noise variance.</li>
+</ul>
+<aside class="notes">"SSE(7/5) = 5(49/25) - 14(7/5) + 14 = 49/5 - 98/5 + 70/5 = 21/5." "Residuals at w = 7/5: (1, 1.6, -0.8)^T; squares 1 + 2.56 + 0.64 = 4.2." "If time is short, do (a)-(c) in class and leave (d) for the homework."</aside>
+</section>
+
+<!-- ─────────────── Part 5: MAP = ridge [UNDERSTAND] ─────────────── -->
+
+<!-- L25-16: prior, Bayes, MAP -->
+<section>
+<h4>L18&rsquo;s penalty \(\lambda\lVert\mathbf w\rVert^2\): can probability explain it? <span class="tier-u">[UNDERSTAND]</span></h4>
+<ul>
+<li>L18, ridge: minimize \(\;E_\lambda(\mathbf w)=\lVert\mathbf y-X\mathbf w\rVert^2+\lambda\lVert\mathbf w\rVert^2\). We added \(\lambda\lVert\mathbf w\rVert^2\) because large weights are unstable: a choice, not a derivation.</li>
+<li class="fragment">Probability&rsquo;s version: <strong>before</strong> seeing data, we believe the weights are not huge. Put a distribution on \(\mathbf w\), the <strong>prior</strong>:
+<ul><li>\(w_0,w_1\) independent, each \(\mathcal N(0,\tau^2)\): written \(\mathbf w\sim\mathcal N(\mathbf 0,\tau^2I)\) (MML p.301: \(b^2\) for our \(\tau^2\)). Small \(\tau\): a strong belief that \(\mathbf w\approx\mathbf 0\).</li></ul></li>
+<li class="fragment">L22, Bayes&rsquo; theorem: \(\mathbb P(A\mid B)=\frac{\mathbb P(B\mid A)\,\mathbb P(A)}{\mathbb P(B)}\). With densities, \(A\) = &ldquo;the weights are \(\mathbf w\)&rdquo;, \(B\) = &ldquo;we saw \(\mathbf y\)&rdquo; (MML (9.24), p.300):
+\[\underbrace{p(\mathbf w\mid X,\mathbf y)}_{\text{posterior}}=\frac{\overbrace{p(\mathbf y\mid X,\mathbf w)}^{\text{likelihood}}\ \overbrace{p(\mathbf w)}^{\text{prior}}}{p(\mathbf y\mid X)},\qquad p(\mathbf y\mid X)\ \text{does not contain }\mathbf w.\]</li>
+</ul>
+<div class="mathbox fragment">
+<strong>Definition</strong> (MML &sect;9.2.3, p.300). The <strong>maximum a posteriori</strong> (MAP) estimate is \(\;\mathbf w_{\mathrm{MAP}}=\arg\max_{\mathbf w}\ p(\mathbf w\mid X,\mathbf y)\).
+</div>
+</section>
+
+<!-- L25-17: MAP = ridge -->
+<section>
+<h4>MAP with a Gaussian prior is ridge, with \(\lambda=\sigma^2/\tau^2\) <span class="tier-u">[UNDERSTAND]</span></h4>
+<div class="mathbox">
+<strong>Theorem</strong> (MML (9.26)&ndash;(9.31), p.301; (9.33)&ndash;(9.34), p.303). With Gaussian noise \(\mathcal N(0,\sigma^2)\) and prior \(\mathbf w\sim\mathcal N(\mathbf 0,\tau^2I)\), \(\mathbf w_{\mathrm{MAP}}\) minimizes
+\[\mathrm{SSE}(\mathbf w)+\frac{\sigma^2}{\tau^2}\lVert\mathbf w\rVert^2:\quad\text{ridge (L18) with }\lambda=\frac{\sigma^2}{\tau^2};\qquad \Big(X^\top X+\frac{\sigma^2}{\tau^2}I\Big)\mathbf w=X^\top\mathbf y .\]
+</div>
+<ul>
+<li class="fragment"><strong>Idea:</strong> take logs, as for the MLE. By Bayes, log posterior \(=\) log likelihood \(+\) log prior \(+\) a constant.</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.3em auto; font-size:0.86em;">
+<tr><th>log of</th><th>without terms free of \(\mathbf w\)</th><th>from</th></tr>
+<tr><td>likelihood \(p(\mathbf y\mid X,\mathbf w)\)</td><td>\(-\dfrac{\mathrm{SSE}(\mathbf w)}{2\sigma^2}\)</td><td>\(\log p(\mathbf y\mid X,\mathbf w)=-\frac N2\log(2\pi\sigma^2)-\frac{\mathrm{SSE}(\mathbf w)}{2\sigma^2}\)</td></tr>
+<tr><td>prior \(p(\mathbf w)=p(w_0)\,p(w_1)\)</td><td>\(-\dfrac{w_0^2+w_1^2}{2\tau^2}=-\dfrac{\lVert\mathbf w\rVert^2}{2\tau^2}\)</td><td>each \(w_j\sim\mathcal N(0,\tau^2)\): exponent \(-\frac{w_j^2}{2\tau^2}\); log of a product \(=\) sum</td></tr>
+</table>
+<ul>
+<li class="fragment">Maximize \(-\Big[\frac{\mathrm{SSE}(\mathbf w)}{2\sigma^2}+\frac{\lVert\mathbf w\rVert^2}{2\tau^2}\Big]\) \(\iff\) minimize the bracket \(\iff\) (\(\times\,2\sigma^2&gt;0\)) minimize \(\mathrm{SSE}(\mathbf w)+\frac{\sigma^2}{\tau^2}\lVert\mathbf w\rVert^2\).</li>
+</ul>
+<aside class="notes">"Cut 2026-11-12 (ChatGPT review): the five-step algebra is shortened to the table. The full steps: (1) Bayes, then log: log p(w | X, y) = log p(y | X, w) + log p(w) - log p(y | X) (MML (9.25)). (2) The log-likelihood theorem: log p(y | X, w) = -SSE(w)/(2 sigma^2) + const. (3) The prior: log p(w) = sum_j [-1/2 log(2 pi tau^2) - w_j^2/(2 tau^2)] = -||w||^2/(2 tau^2) + const (MML (9.33)). (4) Add, and maximize <=> minimize the bracket. (5) Multiply by 2 sigma^2 > 0." "MML writes the prior N(0, b^2 I) and gets lambda = sigma^2 / b^2 (p.303). Our tau is their b." "Every 'const' is free of w: -(N/2) log(2 pi sigma^2), -log(2 pi tau^2) for two weights, and -log p(y | X)."</aside>
+</section>
+
+<!-- L25-18a: MAP lands between w* and 0 (split 2026-12-02: one slide held the figure, the table and two warnings) -->
+<section>
+<h4>MAP lands between \(\mathbf w^\ast\) and \(\mathbf 0\) <span class="tier-u">[UNDERSTAND]</span></h4>
+<img src="../images/unit06/u6-L25-fig06-map.png" alt="The weight plane. Green dashed circles around 0: the prior's contours, highest at 0. Gray ellipses around w* = (1.5, 0.5): the likelihood's contours, highest at w*. The blue SSE contour through (1, 2/3) touches the solid green circle through it at w_MAP = (1, 2/3), purple. A dotted curve, L18's ridge path, runs from w* to 0 through w_MAP." style="float:right; max-height:430px; max-width:50%; margin:0 0 0.5em 1em; border-radius:6px;">
+<ul>
+<li>MAP minimizes \(\;\mathrm{SSE}(\mathbf w)+\frac{\sigma^2}{\tau^2}\lVert\mathbf w\rVert^2\).</li>
+<li class="fragment">The likelihood is highest at \(\mathbf w^\ast=(1.5,\ 0.5)^\top\) (gray ellipses).</li>
+<li class="fragment">The prior is highest at \(\mathbf 0\) (green circles).</li>
+<li class="fragment">MAP lands between the two: a &ldquo;compromise&rdquo; (MML p.301).</li>
+<li class="fragment">Our data with \(\tau^2=\sigma^2\), so \(\lambda=1\): \(\mathbf w_{\mathrm{MAP}}=\left(1,\ \tfrac23\right)^\top\), L18&rsquo;s ridge solution \(\mathbf w_{\lambda=1}\).</li>
+<li class="fragment">The dotted curve is L18&rsquo;s ridge path: as \(\lambda\) grows, the solution slides from \(\mathbf w^\ast\) to \(\mathbf 0\).</li>
+</ul>
+</section>
+
+<!-- L25-18b: what lambda means; tau^2 is still a choice -->
+<section>
+<h4>What \(\lambda=\sigma^2/\tau^2\) means, and what MAP does not decide <span class="tier-u">[UNDERSTAND]</span></h4>
+<ul>
+<li>MAP minimizes \(\;\mathrm{SSE}(\mathbf w)+\frac{\sigma^2}{\tau^2}\lVert\mathbf w\rVert^2\): ridge with \(\lambda=\sigma^2/\tau^2\).</li>
+<li>\(\tau^2\) is the prior&rsquo;s variance: how far from \(\mathbf 0\) we believe the weights can be.</li>
+</ul>
+<table class="fragment" style="width:auto; margin:0.4em auto; font-size:0.95em;">
+<tr><th>prior</th><th>\(\lambda=\sigma^2/\tau^2\)</th><th>MAP, our data</th></tr>
+<tr><td>very wide, \(\tau\to\infty\) (no belief)</td><td>\(\to0\)</td><td>\(\to\mathbf w^\ast\), the MLE</td></tr>
+<tr><td>\(\tau^2=\sigma^2\)</td><td>\(1\)</td><td>\(\left(1,\ \tfrac23\right)^\top\), L18&rsquo;s \(\mathbf w_{\lambda=1}\)</td></tr>
+<tr><td>narrow, \(\tau\to0\) (strong belief)</td><td>\(\to\infty\)</td><td>\(\to\mathbf 0\)</td></tr>
+</table>
+<ul>
+<li class="fragment">Noisier data (larger \(\sigma\)): larger \(\lambda\), so \(\lVert\mathbf w\rVert^2\) weighs more against \(\mathrm{SSE}\), and MAP moves toward \(\mathbf 0\).</li>
+<li class="fragment">⚠️ MAP does not by itself determine \(\lambda\): \(\tau^2\) still has to be chosen.</li>
+<li class="fragment">L18&rsquo;s question &ldquo;how large should \(\lambda\) be?&rdquo; becomes &ldquo;how wide is the prior?&rdquo; Still a choice (L18: held-out data).</li>
+</ul>
+</section>
+
+<!-- ─────────────── Wrap-up ─────────────── -->
+
+<!-- L25-19: L25 closure -->
+<section>
+<h4>L25 in one table: the questions, the answers, and what they assume</h4>
+<table style="width:auto; margin:0.3em auto; font-size:0.84em;">
+<tr><th>question</th><th>answer</th><th></th></tr>
+<tr class="fragment"><td>Where do the residuals come from?</td><td>We assume \(Y_i=\mathbf x_i^\top\mathbf w+\varepsilon_i\), &ensp;\(\varepsilon_i\sim\mathcal N(0,\sigma^2)\) independent (MML (9.3)&ndash;(9.4)).</td><td><span class="tier-m">[MASTER]</span></td></tr>
+<tr class="fragment"><td>What is the likelihood?</td><td>The joint density of the data we saw, as a function of \(\mathbf w\): \(\prod_i p(y_i\mid\mathbf w)\) (MML (9.5b)). Not a probability of \(\mathbf w\).</td><td><span class="tier-m">[MASTER]</span></td></tr>
+<tr class="fragment"><td>Why least squares?</td><td>\(\log p(\mathbf y\mid X,\mathbf w)=-\frac N2\log(2\pi\sigma^2)-\frac{\mathrm{SSE}(\mathbf w)}{2\sigma^2}\): maximum likelihood \(=\) minimum \(\mathrm{SSE}\), \(\mathbf w_{\mathrm{ML}}=\mathbf w^\ast\) (MML (9.10)&ndash;(9.12)).</td><td><span class="tier-m">[MASTER]</span></td></tr>
+<tr class="fragment"><td>How noisy are the data?</td><td>\(\sigma^2_{\mathrm{ML}}=\mathrm{SSE}/N\) (MML (9.22)). Ours: \(0.5\), \(\hat\sigma\approx0.71\); a plug-in band of \(\pm1.41\) around the line (about \(95\%\) only if the model is right and the estimates were exact).</td><td><span class="tier-m">[MASTER]</span></td></tr>
+<tr class="fragment"><td>Is least squares always right?</td><td>Only under the assumptions: Normal, independent, same \(\sigma\). Another noise model gives another loss.</td><td><span class="tier-u">[UNDERSTAND]</span></td></tr>
+<tr class="fragment"><td>Where does ridge come from?</td><td>Prior \(\mathbf w\sim\mathcal N(\mathbf 0,\tau^2I)\): MAP \(=\) ridge with \(\lambda=\sigma^2/\tau^2\) (MML (9.31)). \(\tau^2\) is still a choice.</td><td><span class="tier-u">[UNDERSTAND]</span></td></tr>
+</table>
+<aside class="notes">"Cut 2026-11-12 (ChatGPT review): the slide 'The lecture's questions, answered' and the two takeaway slides are merged into this table. Their extra detail: our data, sigma = 1: likelihood 0.0300 at w* = (1.5, 0.5)^T, 0.0234 at the flat line (2, 0)^T. MLE: w_ML = argmax_w p(y | X, w) (MML (9.7), p.293). The 95% band treats w* as exact. MAP: w_MAP = argmax_w p(w | X, y), posterior proportional to likelihood times prior (Bayes, L22; MML (9.24), p.300). With tau^2 = sigma^2, MAP is (1, 2/3)^T, L18's w_{lambda=1} (MML p.303)."</aside>
+</section>
+
+<!-- L25-20: the course in one picture (with Unit 2's five lenses) -->
+<section>
+<h4>The course in one picture: one line, five lenses</h4>
+<table style="width:auto; margin:0.3em auto; font-size:0.82em;">
+<tr><th>unit</th><th>the idea</th><th>what it did for the line \(\hat y=w_0+w_1t\)</th></tr>
+<tr><td>0. What can mathematics explain about AI?</td><td>the map</td><td>the questions of the course</td></tr>
+<tr><td>1. Data are vectors; matrices are machines</td><td>vectors, \(X\mathbf w\)</td><td>all predictions at once: \(\hat{\mathbf y}=X\mathbf w\)</td></tr>
+<tr><td>2. Learning means reducing error</td><td>projection, normal equation</td><td><strong>lens 1</strong>, geometric: residual \(\perp\) columns; <strong>lens 2</strong>, algebraic: \(X^\top X\mathbf w=X^\top\mathbf y\)</td></tr>
+<tr><td>3. Hidden directions in data</td><td>variance, eigenvectors</td><td>which directions in data matter (PCA); later, the shape of the \(\mathrm{SSE}\) valley (L19)</td></tr>
+<tr><td>4. Derivatives tell models how to improve</td><td>gradient</td><td><strong>lens 3</strong>, calculus: \(\nabla\mathrm{SSE}=\mathbf 0^\top\) at \(\mathbf w^\ast\)</td></tr>
+<tr><td>5. Optimization is how models learn</td><td>convexity, gradient descent, ridge</td><td><strong>lens 4</strong>, optimization: walk downhill to \(\mathbf w^\ast\); keep \(\mathbf w\) small and stable</td></tr>
+<tr><td>6. Probability is the language of uncertainty</td><td>noise, likelihood, Bayes</td><td><strong>lens 5</strong>, probabilistic: why squares (MLE, under Normal noise); how noisy (\(\hat\sigma\)); why ridge (MAP)</td></tr>
+</table>
+<div class="key-question fragment">Unit 2 promised five lenses. On our data all five give the same line, \(\mathbf w^\ast=(1.5,\ 0.5)^\top\): \(\hat y=1.5+0.5t\).</div>
+<aside class="notes">"Cut 2026-11-12 (ChatGPT review): the separate slide 'Five lenses, one w*' is merged into this table. Its rows: 1. geometric (L03-L04): closest point to y in the column space, X^T (y - Xw) = 0. 2. algebraic (L05-L06): X^T X w = X^T y. 3. calculus (L09-L10, L12): grad SSE = -2 (y - Xw)^T X = 0^T. 4. optimization (L15-L16, L19): gradient descent -> w*. 5. probabilistic (L25): which w gives the data the largest likelihood? max log-likelihood = min SSE. What lens 5 adds: why squares; they come from the Normal density's exponent -(y - mu)^2/(2 sigma^2)." "Closing sentence, said not written: the same mathematics runs inside every model that learns from data." "Keep this to two minutes." "If asked what comes next: statistics (confidence intervals for w), Bayesian regression (MML §9.3: a whole distribution over w, not one point), and the same likelihood idea gives cross-entropy for classification."</aside>
+</section>
+
 </div>
 </div>
 
